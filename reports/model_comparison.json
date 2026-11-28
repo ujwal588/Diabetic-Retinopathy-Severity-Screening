@@ -1,0 +1,9 @@
+{
+  "dataset": "APTOS 2019",
+  "split": "same fixed, deduplicated held-out test partition",
+  "seed": 42,
+  "train_images": 2473,
+  "test_images": 531,
+  "feature_source": "EfficientNet-B0 pooled features from the trained baseline checkpoint",
+  "selection": "No model or threshold was selected using the held-out test results"
+}

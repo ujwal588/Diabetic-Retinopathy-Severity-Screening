@@ -40,6 +40,29 @@ The training configuration is in `configs/aptos.yaml`. It uses 224-pixel inputs,
 
 The dashboard supports one-image screening, five class scores, Grad-CAM, a downloadable PDF report, held-out metrics, and the model/data notes. Uploaded images are processed in the local app session and are not saved by the dashboard.
 
+## Compare model approaches
+
+The Performance page includes a comparison table for the current EfficientNet-B0 image model and three alternative classifiers: logistic regression (a simple linear decision rule), an RBF support vector machine (a flexible nonlinear decision rule), and a random forest (a vote across decision trees). The alternatives use the same pooled features extracted by the trained EfficientNet-B0 and the same fixed train/test split. This isolates the effect of the decision method; it is **not** a comparison of independently trained image architectures. The held-out test split is only used for scoring, not training or model selection.
+
+After training the baseline, create or refresh the table with:
+
+```powershell
+python scripts/compare_classifiers.py
+```
+
+The script saves `reports/model_comparison.csv` and `reports/model_comparison.json`; the dashboard reads the CSV. Model alternatives are intentionally lightweight so the comparison can run on a CPU without repeating several full image-network training runs.
+
+Measured on the same 531 held-out images:
+
+| Model approach | Accuracy | Macro-F1 | Quadratic weighted kappa |
+|---|---:|---:|---:|
+| EfficientNet-B0 image model | 83.6% | 0.694 | 0.896 |
+| Logistic regression on image features | 83.2% | 0.679 | 0.883 |
+| RBF support vector machine on image features | 83.6% | 0.685 | 0.903 |
+| Random forest on image features | 84.4% | 0.702 | 0.902 |
+
+These are single-split research results. The alternative classifiers reuse features learned by the baseline, so they should not be described as independent neural-network architectures or as a clinical benchmark.
+
 ## Current held-out results
 
 The saved APTOS held-out partition has 531 images. Its measured results are:

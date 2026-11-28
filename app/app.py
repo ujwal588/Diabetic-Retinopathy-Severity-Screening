@@ -331,6 +331,24 @@ if performance_tab.open:
                     q=bootstrap["metrics"][key];items.append({"Metric":label,"Estimate":q["estimate"],"Lower 95%":q["lower_95"],"Upper 95%":q["upper_95"]})
                 st.dataframe(pd.DataFrame(items).set_index("Metric").style.format("{:.3f}"),width="stretch")
         else:st.info("Run python demo.py --accuracy after training to generate metrics.")
+        comparison=REPORTS/"model_comparison.csv"
+        st.divider();st.markdown("#### Model comparison")
+        if comparison.is_file():
+            comparison_table=pd.read_csv(comparison)
+            sample_count=int(comparison_table["Test images"].iloc[0])
+            st.caption(f"Same held-out test images for every row · n={sample_count}. Alternative classifiers share features extracted by the trained EfficientNet image model.")
+            display_columns=["Model","Accuracy","Macro-F1","Quadratic weighted kappa","Referable sensitivity","Referable specificity"]
+            st.dataframe(comparison_table[display_columns].style.format({"Accuracy":"{:.1%}","Macro-F1":"{:.1%}","Quadratic weighted kappa":"{:.3f}","Referable sensitivity":"{:.1%}","Referable specificity":"{:.1%}"}),width="stretch",hide_index=True)
+            st.caption("Higher values indicate better results on this split. These research results are not clinical validation.")
+            with st.expander("What are the model differences?"):
+                st.markdown("""- **EfficientNet-B0:** the original image model learns visual patterns and makes the grade directly.
+- **Logistic regression:** a simple linear rule on the same image features.
+- **RBF support vector machine:** a more flexible nonlinear rule on those features.
+- **Random forest:** combines many decision trees to make a prediction.
+
+The three alternatives reuse the EfficientNet image features, so this compares decision methods rather than independently trained image architectures. All alternatives were trained on training images only; the held-out images are only used for scoring.""")
+        else:
+            st.info("Run `python scripts/compare_classifiers.py` to train the alternatives and create the comparison table.")
         ablation=REPORTS/"loss_weighting_ablation.csv"
         if ablation.is_file() and (metrics or {}).get("dataset")=="IDRiD":
             st.divider();st.markdown("#### Class-weighting ablation · validation only")
