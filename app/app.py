@@ -44,6 +44,49 @@ header[data-testid="stHeader"] [data-testid="stToolbar"]{background:transparent!
 [data-testid="stVerticalBlockBorderWrapper"]{background:#ffffff;border-color:#e2e8f0!important;border-radius:16px;box-shadow:0 4px 16px rgba(15,23,42,.04)}
 .step-dot{display:inline-block;background:#ccfbf1;color:#0f766e;border-radius:50%;width:1.65rem;height:1.65rem;text-align:center;line-height:1.65rem;font-weight:750;margin-right:.45rem}
 .small-note{color:#475569;font-size:.86rem;line-height:1.55}
+
+/* Quiet visual hierarchy: soft surfaces, consistent spacing, and clearer controls. */
+.stApp{font-family:Inter,"Segoe UI",sans-serif}
+h1,h2,h3,h4{letter-spacing:-.025em;color:#102a35}
+h2{font-size:1.55rem!important;margin:1.35rem 0 .75rem!important}
+h3{font-size:1.22rem!important}
+.block-container{max-width:1160px;padding-top:1.35rem;padding-bottom:3.5rem}
+.stTabs [data-baseweb="tab-list"]{background:rgba(255,255,255,.78);border:1px solid #dbe7e8;border-radius:14px;padding:.35rem;gap:.25rem;box-shadow:0 5px 18px rgba(15,45,55,.045)}
+.stTabs [data-baseweb="tab"]{border-radius:10px;padding:.62rem 1.05rem;transition:background .16s ease,color .16s ease}
+.stTabs [aria-selected="true"]{background:#e8f5f3!important;border-bottom:0!important;color:#0f766e!important}
+[data-testid="stMetric"]{background:linear-gradient(145deg,#fff 0%,#f7fbfb 100%);border-color:#dce8e8;box-shadow:0 7px 20px rgba(15,45,55,.055);transition:transform .16s ease,box-shadow .16s ease}
+[data-testid="stMetric"]:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(15,45,55,.085)}
+[data-testid="stMetricLabel"] p{font-size:.84rem!important;line-height:1.25}
+[data-testid="stMetricValue"]{font-size:1.8rem!important;letter-spacing:-.035em}
+.hero{display:flex;align-items:center;justify-content:space-between;gap:1.5rem;background:linear-gradient(115deg,#fff 0%,#f5fbfa 72%,#e8f5f3 100%);border:1px solid #d8e6e5;border-left:6px solid #0f766e;padding:1.55rem 1.8rem;margin:.15rem 0 .7rem;box-shadow:0 12px 30px rgba(15,45,55,.065)}
+.hero:after{width:166px;height:166px;border:20px solid rgba(15,118,110,.08);right:34px;top:-70px}
+.hero:before{content:"◉";position:absolute;right:5.45rem;top:2.35rem;color:#0f766e;font-size:2.3rem;opacity:.32;pointer-events:none}
+.hero .eyebrow{font-size:.72rem;letter-spacing:.14em}
+.hero h1{font-size:2.05rem;line-height:1.12;margin:.45rem 0 .45rem;max-width:760px}
+.hero p{font-size:1rem;line-height:1.58;max-width:720px}
+.note{border-radius:12px;box-shadow:0 4px 12px rgba(120,53,15,.045)}
+.card,.why-card,.upload-card,[data-testid="stVerticalBlockBorderWrapper"]{border-color:#dce8e8;box-shadow:0 7px 20px rgba(15,45,55,.05)}
+[data-testid="stFileUploader"] section{background:linear-gradient(145deg,#fff,#f7fbfb);padding:1.15rem;border-color:#a8c7c4}
+[data-testid="stFileUploader"] section small{color:#475569}
+[data-testid="stDataFrame"]{border:1px solid #dce8e8;border-radius:12px;overflow:hidden;box-shadow:0 4px 15px rgba(15,45,55,.04)}
+[data-testid="stImage"] img{border-radius:12px}
+[data-testid="stStatusWidget"]{border-radius:12px}
+.grade-tile{height:100%;min-height:84px;padding:.8rem .85rem;background:linear-gradient(145deg,#fff,#f4f9f8);border:1px solid #dce8e8;border-radius:13px;box-shadow:0 4px 14px rgba(15,45,55,.035)}
+.grade-tile span{display:block;color:#0f766e;font-size:.67rem;font-weight:750;letter-spacing:.12em;margin-bottom:.32rem}
+.grade-tile b{display:block;color:#243d48;font-size:.95rem;line-height:1.25}
+.stCaption{color:#64748b}
+hr{border-color:#dce8e8!important;margin:1.2rem 0!important}
+@media(max-width:760px){
+ .block-container{padding:1rem .85rem 2.5rem}
+ .hero{padding:1.2rem 1.15rem;border-radius:15px}
+ .hero h1{font-size:1.6rem}
+ .hero:before{right:2.7rem;top:2rem;font-size:1.8rem}
+ .hero:after{right:-55px}
+ .stTabs [data-baseweb="tab-list"]{overflow-x:auto;flex-wrap:nowrap}
+ .stTabs [data-baseweb="tab"]{padding:.55rem .7rem;font-size:.88rem;white-space:nowrap}
+ [data-testid="stMetricValue"]{font-size:1.45rem!important}
+}
+
 </style>
 """,unsafe_allow_html=True)
 
@@ -200,7 +243,7 @@ history=load_json(REPORTS/"training_history.json")
 ready=CHECKPOINT.is_file()
 
 dataset_label=(metrics or {}).get("dataset","APTOS 2019")
-st.markdown(f"""<div class="hero"><div class="eyebrow">RetinaScreen · {dataset_label} · EfficientNet-B0</div><h1>Diabetic Retinopathy Severity Screening</h1><p>Five-grade retinal fundus classification (Grades 0–4), referable DR flagging, and Grad-CAM visual attribution in a transparent research dashboard.</p></div><div class="note"><b>Research Prototype · Not for Clinical Diagnosis.</b> All scores are uncalibrated model outputs intended for academic evaluation only.</div>""",unsafe_allow_html=True)
+st.markdown(f"""<div class="hero"><div><div class="eyebrow">RetinaScreen &nbsp;·&nbsp; {dataset_label} &nbsp;·&nbsp; RESEARCH DEMO</div><h1>Diabetic Retinopathy Severity Screening</h1><p>Explore five-grade retinal image results, model performance, and visual explanations in one place.</p></div></div><div class="note"><b>Research prototype · Not for clinical diagnosis.</b> Scores are uncalibrated and intended for academic evaluation only.</div>""",unsafe_allow_html=True)
 overview_tab, screen_tab, performance_tab, about_tab = st.tabs(["Overview", "Screen an image", "Performance", "About"], on_change="rerun", key="section_tabs")
 
 if overview_tab.open:
@@ -225,8 +268,10 @@ if overview_tab.open:
         with right:
             st.markdown("#### Referable DR rule")
             st.markdown('<div class="card"><b>Non-referable</b> · predicted grade 0–1<br><br><b>Referable</b> · predicted grade 2–4<br><br><span class="muted">Derived from the five-grade argmax.</span></div>',unsafe_allow_html=True)
-            st.markdown("#### Severity classes")
-            for i,n in enumerate(CLASSES):st.write(f"**{i}** · {n}")
+            st.markdown("#### Five severity grades")
+            grade_columns=st.columns(5,gap="small")
+            for i,(column,name) in enumerate(zip(grade_columns,CLASSES)):
+                with column:st.markdown(f'<div class="grade-tile"><span>GRADE {i}</span><b>{name}</b></div>',unsafe_allow_html=True)
 
 if screen_tab.open:
     with screen_tab:
