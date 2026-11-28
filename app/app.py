@@ -1,47 +1,49 @@
-"""Medical-themed local dashboard for the IDRiD research model."""
-import base64,io,json,time
+"""Medical-themed local dashboard for the Diabetic Retinopathy research model."""
+import base64,hashlib,io,json,time
 import sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
-import pandas as pd
 import streamlit as st
-import torch
 from PIL import Image,UnidentifiedImageError
-from src.pipeline import CLASSES,ROOT,load_model,predict_image
+CLASSES=("No DR","Mild","Moderate","Severe","Proliferative DR")
 
 CHECKPOINT=ROOT/"artifacts"/"checkpoints"/"best_model.pt"
 REPORTS=ROOT/"reports"
-st.set_page_config(page_title="RetinaScreen | DR Research",page_icon="◉",layout="wide")
+st.set_page_config(page_title="RetinaScreen | DR Severity Screening",page_icon="◉",layout="wide")
 st.markdown("""
 <style>
-.stApp{background:radial-gradient(ellipse at 8% 5%,#edf6d9 0,transparent 38%),radial-gradient(ellipse at 94% 67%,#f1f5df 0,transparent 40%),linear-gradient(135deg,#fbfcf5 0%,#f5f8eb 100%);color:#30342c}
+.stApp{background:radial-gradient(ellipse at 10% 0%,rgba(204,251,241,.45) 0,transparent 42%),radial-gradient(ellipse at 92% 15%,rgba(224,242,254,.55) 0,transparent 40%),linear-gradient(180deg,#f8fafc 0%,#f1f5f9 100%);color:#0f172a}
+.stApp [data-testid="stAppViewContainer"]{position:relative;z-index:1}
 header[data-testid="stHeader"]{background:transparent!important;box-shadow:none!important}
 header[data-testid="stHeader"] [data-testid="stToolbar"]{background:transparent!important}
-.block-container{max-width:1280px;padding-top:2.1rem;padding-bottom:3rem}
-[data-testid="stSidebar"]{background:rgba(250,252,244,.95);border-right:1px solid #e2e9d1}
-[data-testid="stMetric"]{background:linear-gradient(145deg,#fff 55%,#fbfdf3);border:1px solid #e1e8d3;padding:.9rem 1rem;border-radius:14px;box-shadow:0 7px 22px #43542712}
-[data-testid="stMetricLabel"] p{color:#70736a!important;font-size:.82rem}[data-testid="stMetricValue"]{color:#30342c;font-weight:700}
-.stTabs [data-baseweb="tab-list"]{gap:.45rem;border-bottom:1px solid #e1e8d4}
-.stTabs [aria-selected="true"]{color:#343a2e!important;border-bottom:3px solid #a6d834!important;background:#f2f7e4!important;border-radius:9px 9px 0 0}
-.stButton>button{background:#b9e34c;color:#303820;border:1px solid #a9d335;border-radius:10px;font-weight:700;min-height:2.8rem;transition:transform .15s,box-shadow .15s}
-.stButton>button:hover{background:#c8ed68;border-color:#a9d335;color:#303820;box-shadow:0 5px 14px #a6d83438;transform:translateY(-1px)}
-[data-testid="stFileUploader"] section{border:1px dashed #b4d65e;background:#fff;border-radius:14px}
-.hero{position:relative;overflow:hidden;background:linear-gradient(115deg,#fff 55%,#fbfdf3);border:1px solid #e5ebd8;border-left:7px solid #b9e34c;border-radius:20px;padding:1.2rem 1.7rem;margin:.25rem 0 .7rem;box-shadow:0 10px 30px #43542712}
-.hero:after{content:"";position:absolute;width:160px;height:160px;border:20px solid #eff7d8;border-radius:50%;right:48px;top:-66px;pointer-events:none}
-.hero:before{content:"✚";position:absolute;right:2.5rem;bottom:1rem;color:#dce9d4;font-size:1.65rem;pointer-events:none}
-.hero .eyebrow{color:#718d2b;text-transform:uppercase;letter-spacing:.13em;font-weight:750;font-size:.72rem}
-.hero h1{color:#30342c;margin:.35rem 0 .25rem;font-size:1.85rem}.hero p{color:#666a60;margin:0;max-width:780px}
-.note{background:#f7faeb;border:1px solid #e8edda;border-left:4px solid #b9e34c;padding:.72rem 1rem;border-radius:9px;color:#494d42;margin:.6rem 0 1rem;box-shadow:0 5px 16px #4354270b}
-.card{background:linear-gradient(145deg,#fff 58%,#fbfdf4);border:1px solid #e1e8d3;border-radius:16px;padding:1.15rem;box-shadow:0 8px 24px #43542712}.muted{color:#74776d;font-size:.88rem}
-.why-card{background:linear-gradient(135deg,#f7faeb,#fff);border:1px solid #e5ebd7;border-radius:14px;padding:1rem;margin:.8rem 0;color:#494d42;line-height:1.55;box-shadow:0 7px 20px #43542710}
-.guidance-card{background:linear-gradient(135deg,#fff,#fbfdf3);border:1px solid #e2e9d5;border-left:4px solid #a6d834;border-radius:12px;padding:.9rem 1rem;margin:.65rem 0;color:#494d42;line-height:1.55;font-size:.92rem;box-shadow:0 6px 18px #4354270d}
-.grade{color:#30342c;font-size:1.6rem;font-weight:750}.pill{display:inline-block;padding:.3rem .65rem;border-radius:99px;font-weight:700;background:#f0f7d9;color:#5b741d}
-.eyebrow{color:#748d31;text-transform:uppercase;letter-spacing:.12em;font-weight:750;font-size:.72rem}
-.upload-card{background:linear-gradient(140deg,#fff,#f8fbed);border:1px solid #e1e8d3;border-radius:16px;padding:1.1rem 1.2rem;box-shadow:0 8px 22px #43542710}
-[data-testid="stVerticalBlockBorderWrapper"]{background:rgba(255,255,255,.78);border-radius:16px;box-shadow:0 7px 22px #43542710}
-.step-dot{display:inline-block;background:#eaf5c9;color:#617d1c;border-radius:50%;width:1.65rem;height:1.65rem;text-align:center;line-height:1.65rem;font-weight:750;margin-right:.45rem}
-.small-note{color:#74776d;font-size:.82rem;line-height:1.5}
+.block-container{max-width:1180px;padding-top:1.5rem;padding-bottom:3rem}
+[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"]{display:none!important}
+[data-testid="stMetric"]{background:#ffffff;border:1px solid #e2e8f0;padding:1rem 1.1rem;border-radius:14px;box-shadow:0 4px 14px rgba(15,23,42,.04)}
+[data-testid="stMetricLabel"] p{color:#475569!important;font-size:.82rem;font-weight:600}[data-testid="stMetricValue"]{color:#0f172a;font-weight:750}
+.stTabs [data-baseweb="tab-list"]{gap:.45rem;border-bottom:1px solid #cbd5e1;padding:.1rem .15rem}
+.stTabs [data-baseweb="tab"]{color:#475569!important;font-weight:600;padding:.55rem 1rem}
+.stTabs [aria-selected="true"]{color:#0f766e!important;border-bottom:3px solid #0f766e!important;background:#f0fdfa!important;border-radius:9px 9px 0 0;font-weight:700}
+.stButton>button{background:#0f766e;color:#ffffff;border:1px solid #0f766e;border-radius:10px;font-weight:650;min-height:2.8rem;transition:background .15s,transform .15s,box-shadow .15s}
+.stButton>button:hover{background:#115e59;border-color:#115e59;color:#ffffff;box-shadow:0 6px 16px rgba(15,118,110,.22);transform:translateY(-1px)}
+[data-testid="stFileUploader"] section{border:1.5px dashed #94a3b8;background:#ffffff;border-radius:14px;transition:border-color .15s}
+[data-testid="stFileUploader"] section:hover{border-color:#0f766e}
+.hero{position:relative;overflow:hidden;background:linear-gradient(120deg,#ffffff 55%,#f0fdfa 100%);border:1px solid #cbd5e1;border-left:6px solid #0f766e;border-radius:18px;padding:1.45rem 1.8rem;margin:.25rem 0 .85rem;box-shadow:0 8px 24px rgba(15,23,42,.05)}
+.hero:after{content:"";position:absolute;width:180px;height:180px;border:22px solid rgba(204,251,241,.55);border-radius:50%;right:36px;top:-74px;pointer-events:none}
+.hero .eyebrow{color:#0f766e;text-transform:uppercase;letter-spacing:.12em;font-weight:750;font-size:.74rem}
+.hero h1{color:#0f172a;margin:.3rem 0 .35rem;font-size:1.95rem;letter-spacing:-.02em}.hero p{color:#334155;margin:0;max-width:780px;font-size:.98rem;line-height:1.5}
+.note{background:#fffbeb;border:1px solid #fde68a;border-left:4px solid #d97706;padding:.75rem 1.05rem;border-radius:10px;color:#78350f;margin:.5rem 0 1.15rem;font-size:.92rem;box-shadow:0 2px 8px rgba(15,23,42,.03)}
+.card{background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:1.2rem 1.25rem;box-shadow:0 4px 16px rgba(15,23,42,.04);color:#1e293b}.muted{color:#475569;font-size:.88rem}
+.why-card{background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:1.05rem 1.15rem;margin:.85rem 0;color:#334155;line-height:1.6;box-shadow:0 4px 14px rgba(15,23,42,.04)}
+.guidance-card{background:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #0f766e;border-radius:12px;padding:.95rem 1.05rem;margin:.7rem 0;color:#334155;line-height:1.6;font-size:.92rem}
+.grade{color:#0f172a;font-size:1.65rem;font-weight:750;margin:.15rem 0 .35rem}
+.pill{display:inline-block;padding:.3rem .75rem;border-radius:99px;font-weight:700;font-size:.84rem;background:#dcfce7;color:#166534;border:1px solid #bbf7d0}
+.pill-ref{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
+.eyebrow{color:#0f766e;text-transform:uppercase;letter-spacing:.11em;font-weight:750;font-size:.73rem}
+.upload-card{background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:1.2rem 1.3rem;box-shadow:0 4px 14px rgba(15,23,42,.04);color:#1e293b}
+[data-testid="stVerticalBlockBorderWrapper"]{background:#ffffff;border-color:#e2e8f0!important;border-radius:16px;box-shadow:0 4px 16px rgba(15,23,42,.04)}
+.step-dot{display:inline-block;background:#ccfbf1;color:#0f766e;border-radius:50%;width:1.65rem;height:1.65rem;text-align:center;line-height:1.65rem;font-weight:750;margin-right:.45rem}
+.small-note{color:#475569;font-size:.86rem;line-height:1.55}
 </style>
 """,unsafe_allow_html=True)
 
@@ -78,6 +80,28 @@ def probability_plot(probabilities):
     fig,ax=plt.subplots(figsize=(6.2,4.0),dpi=130);draw_probability_axes(ax,probabilities)
     fig.tight_layout();buffer=io.BytesIO();fig.savefig(buffer,format="png",dpi=160,bbox_inches="tight");plt.close(fig)
     return buffer.getvalue()
+def probability_svg(probabilities):
+    """Render a compact static SVG so screening does not initialize Matplotlib."""
+    width,height=720,350; left,right,top,bottom=54,18,20,82
+    plot_w=width-left-right; plot_h=height-top-bottom
+    grade=max(range(len(probabilities)),key=lambda i:probabilities[i])
+    parts=[f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="Fixed scale five grade model scores">', '<rect width="100%" height="100%" rx="12" fill="#ffffff"/>']
+    for tick in (0,.25,.5,.75,1):
+        y=top+plot_h*(1-tick)
+        parts.append(f'<path d="M{left} {y:.1f}H{width-right}" stroke="#e7edda"/>')
+        parts.append(f'<text x="{left-8}" y="{y+4:.1f}" text-anchor="end" font-size="12" fill="#687166">{tick:.0%}</text>')
+    labels=("No DR","Mild","Moderate","Severe","Proliferative DR")
+    group=plot_w/5; bar_w=group*.55
+    for i,(label,value) in enumerate(zip(labels,probabilities)):
+        x=left+group*i+(group-bar_w)/2; bar_h=plot_h*max(0,min(float(value),1)); y=top+plot_h-bar_h
+        color="#91c62b" if i==grade else "#dce5cb"
+        parts.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{bar_w:.1f}" height="{bar_h:.1f}" rx="5" fill="{color}"/>')
+        parts.append(f'<text x="{x+bar_w/2:.1f}" y="{max(top+13,y-7):.1f}" text-anchor="middle" font-size="12" fill="#45493f">{float(value):.1%}</text>')
+        parts.append(f'<text x="{x+bar_w/2:.1f}" y="{height-49}" text-anchor="middle" font-size="12" fill="#30342c">{i}</text>')
+        parts.append(f'<text x="{x+bar_w/2:.1f}" y="{height-27}" text-anchor="middle" font-size="11" fill="#30342c">{label}</text>')
+    parts.append('</svg>')
+    return ''.join(parts)
+
 def report_heading(fig,y,symbol,title,x=.085):
     from matplotlib.patches import Circle
     fig.add_artist(Circle((x+.012,y-.007),.012,transform=fig.transFigure,facecolor="#f1f8db",edgecolor="#b7d956",linewidth=.8,zorder=2))
@@ -85,6 +109,7 @@ def report_heading(fig,y,symbol,title,x=.085):
     fig.text(x+.035,y,title,fontsize=12.5,weight="bold",color="#30342c",va="top")
 def training_plot(history):
     """Render fixed-scale training curves as a non-interactive PNG."""
+    import pandas as pd
     import matplotlib.pyplot as plt
     from matplotlib.ticker import MaxNLocator
     frame=pd.DataFrame(history).set_index("epoch")
@@ -164,6 +189,8 @@ def screening_report(result):
     plt.close(fig);return buffer.getvalue()
 @st.cache_resource(show_spinner="Loading EfficientNet-B0…")
 def cached_model(path,modified):
+    import torch
+    from src.pipeline import load_model
     device=torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model,ck=load_model(path,device);return model,ck,device
 
@@ -172,148 +199,161 @@ bootstrap=load_json(REPORTS/"test_bootstrap_ci.json")
 history=load_json(REPORTS/"training_history.json")
 ready=CHECKPOINT.is_file()
 
-with st.sidebar:
-    st.markdown("### ◉ RetinaScreen");st.caption("University research demo");st.divider()
-    st.markdown("A small study of retinal images and five-level DR grading.")
-    st.caption("For learning and demonstration only. Not for medical decisions.")
+dataset_label=(metrics or {}).get("dataset","APTOS 2019")
+st.markdown(f"""<div class="hero"><div class="eyebrow">RetinaScreen · {dataset_label} · EfficientNet-B0</div><h1>Diabetic Retinopathy Severity Screening</h1><p>Five-grade retinal fundus classification (Grades 0–4), referable DR flagging, and Grad-CAM visual attribution in a transparent research dashboard.</p></div><div class="note"><b>Research Prototype · Not for Clinical Diagnosis.</b> All scores are uncalibrated model outputs intended for academic evaluation only.</div>""",unsafe_allow_html=True)
+overview_tab, screen_tab, performance_tab, about_tab = st.tabs(["Overview", "Screen an image", "Performance", "About"], on_change="rerun", key="section_tabs")
 
-st.markdown("""<div class="hero"><div class="eyebrow">University research · IDRiD</div><h1>Looking closer, learning more.</h1><p>A five-grade retinal image study, with its results and model reasoning made easier to explore.</p></div><div class="note"><b>Research prototype.</b> Experimental results; not for clinical decisions.</div>""",unsafe_allow_html=True)
-overview,screen,performance,about=st.tabs(["Overview","Screen an image","Performance","About"])
+if overview_tab.open:
+    with overview_tab:
+        st.subheader("Measured baseline")
+        if metrics:
+            cols=st.columns(5)
+            for col,(label,key) in zip(cols,[("Test accuracy","accuracy"),("Macro-F1","macro_f1"),("Quadratic weighted kappa","quadratic_weighted_kappa"),("Referable sensitivity","referable_sensitivity"),("Referable specificity","referable_specificity")]):
+                col.metric(label,pct(metrics.get(key)))
+                ci=(bootstrap or {}).get("metrics",{}).get(key)
+                if ci:col.caption(f"95% CI {pct(ci['lower_95'])}–{pct(ci['upper_95'])}")
+            st.caption(f"Deduplicated {metrics.get('dataset', 'APTOS 2019')} {metrics.get('split', 'held-out test partition')} · n={metrics.get('n',0)}. Intervals are stratified bootstrap estimates, not external validation.")
+        else:st.info("Run python demo.py --accuracy to populate held-out metrics.")
+        left,right=st.columns([1.1,.9],gap="large")
+        with left:
+            st.markdown("#### Training history")
+            if history:
+                chart=base64.b64encode(training_plot(history)).decode("ascii")
+                st.html(f'<img src="data:image/png;base64,{chart}" alt="Fixed-scale training and validation loss and accuracy curves" style="display:block;width:100%;height:auto;pointer-events:none;user-select:none;border-radius:8px;">')
+                st.caption("Fixed-scale static charts · checkpoint selected by validation loss.")
+            else:st.info("Training curves appear after a training run.")
+        with right:
+            st.markdown("#### Referable DR rule")
+            st.markdown('<div class="card"><b>Non-referable</b> · predicted grade 0–1<br><br><b>Referable</b> · predicted grade 2–4<br><br><span class="muted">Derived from the five-grade argmax.</span></div>',unsafe_allow_html=True)
+            st.markdown("#### Severity classes")
+            for i,n in enumerate(CLASSES):st.write(f"**{i}** · {n}")
 
-with overview:
-    st.subheader("Measured baseline")
-    if metrics:
-        cols=st.columns(5)
-        for col,(label,key) in zip(cols,[("Test accuracy","accuracy"),("Macro-F1","macro_f1"),("Quadratic weighted kappa","quadratic_weighted_kappa"),("Referable sensitivity","referable_sensitivity"),("Referable specificity","referable_specificity")]):
-            col.metric(label,pct(metrics.get(key)))
-            ci=(bootstrap or {}).get("metrics",{}).get(key)
-            if ci:col.caption(f"95% CI {pct(ci['lower_95'])}–{pct(ci['upper_95'])}")
-        st.caption(f"Deduplicated official IDRiD test partition · n={metrics.get('n',0)}. Intervals are stratified bootstrap estimates, not external validation.")
-    else:st.info("Run python demo.py --accuracy to populate held-out metrics.")
-    left,right=st.columns([1.1,.9],gap="large")
-    with left:
-        st.markdown("#### Training history")
-        if history:
-            chart=base64.b64encode(training_plot(history)).decode("ascii")
-            st.html(f'<img src="data:image/png;base64,{chart}" alt="Fixed-scale training and validation loss and accuracy curves" style="display:block;width:100%;height:auto;pointer-events:none;user-select:none;border-radius:8px;">')
-            st.caption("Fixed-scale static charts · checkpoint selected by validation loss · validation contains 80 images.")
-        else:st.info("Training curves appear after a training run.")
-    with right:
-        st.markdown("#### Referable DR rule")
-        st.markdown('<div class="card"><b>Non-referable</b> · predicted grade 0–1<br><br><b>Referable</b> · predicted grade 2–4<br><br><span class="muted">Derived from the five-grade argmax.</span></div>',unsafe_allow_html=True)
-        st.markdown("#### Severity classes")
-        for i,n in enumerate(CLASSES):st.write(f"**{i}** · {n}")
+if screen_tab.open:
+    with screen_tab:
+        st.markdown('<div class="eyebrow">A closer look · one image at a time</div>',unsafe_allow_html=True)
+        st.subheader("Try the model on a retinal image")
+        st.markdown('<p class="small-note">Choose a clear, centered fundus photo. Your image stays in this local session and is not saved by the app.</p>',unsafe_allow_html=True)
+        if not ready:st.error("The trained checkpoint is missing. Train the model before screening.")
+        else:
+            upload=st.file_uploader("Choose a retinal image",type=["jpg","jpeg","png"],key="fundus",help="JPEG or PNG; 224 × 224 minimum, 24 megapixels maximum.")
+            image=None
+            if upload:
+                raw=upload.getvalue()
+                try:
+                    with Image.open(io.BytesIO(raw)) as probe:probe.verify()
+                    with Image.open(io.BytesIO(raw)) as decoded:image=decoded.convert("RGB")
+                    if min(image.size)<224:st.error("Image dimensions must be at least 224 × 224.")
+                    elif image.width*image.height>24_000_000:st.error("Image exceeds the 24-megapixel limit.")
+                except (UnidentifiedImageError,OSError,ValueError):st.error("Could not decode this image. Choose a valid JPEG or PNG.")
+            result=st.session_state.get("screen_result")
+            if upload and image and min(image.size)>=224 and image.width*image.height<=24_000_000:
+                preview,details=st.columns([.95,1.05],gap="large",vertical_alignment="top")
+                with preview:
+                    with st.container(border=True):
+                        st.markdown('<div class="eyebrow">Your image</div>',unsafe_allow_html=True)
+                        st.image(image,width=300,caption=f"{image.width} × {image.height} · {upload.name}")
+                        if st.button("Run screening and create map",type="primary",width="stretch"):
+                            with st.status("Preparing the image analysis…",expanded=True) as progress:
+                                try:
+                                    progress.write("Loading the trained EfficientNet-B0 checkpoint.")
+                                    net,ck,device=cached_model(str(CHECKPOINT.resolve()),CHECKPOINT.stat().st_mtime_ns)
+                                    progress.write("Calculating the five class scores and Grad-CAM map.")
+                                    start=time.perf_counter()
+                                    from src.pipeline import predict_image
+                                    with st.spinner("The model is analyzing your image…"):out=predict_image(image,net,ck["config"],device)
+                                    st.session_state["screen_result"]={**out,"elapsed":time.perf_counter()-start,"filename":upload.name,"input_digest":hashlib.sha256(raw).hexdigest()}
+                                    progress.update(label="Analysis complete · prediction and map are ready",state="complete",expanded=False)
+                                except Exception as exc:
+                                    progress.update(label="Analysis could not be completed",state="error",expanded=True)
+                                    st.error(f"Inference failed: {exc}")
+                with details:
+                    with st.container(border=True):
+                        st.markdown('<div class="eyebrow">What happens next</div>',unsafe_allow_html=True)
+                        st.markdown('<br><span class="step-dot">1</span><b>Classify</b><p class="small-note">The model estimates probabilities across five DR severity grades.</p><span class="step-dot">2</span><b>Summarize</b><p class="small-note">A simple grade 2–4 rule marks the prediction as referable for this demo.</p><span class="step-dot">3</span><b>Visualize</b><p class="small-note">Grad-CAM highlights image regions with greater influence on its selected class.</p><hr><span class="small-note">A sensitivity view is a model explanation, not evidence of a lesion. Results are uncalibrated and educational.</span>',unsafe_allow_html=True)
+            elif not upload:
+                st.markdown('<div class="upload-card"><div class="eyebrow">A simple three-step study</div><br><span class="step-dot">1</span>Choose a JPEG or PNG&nbsp;&nbsp; <span class="step-dot">2</span>Run the local model&nbsp;&nbsp; <span class="step-dot">3</span>Explore the prediction and map<br><br><span class="small-note">For best results, use a centered, well-lit fundus image at least 224 pixels on each side.</span></div>',unsafe_allow_html=True)
+            result=st.session_state.get("screen_result")
+            if upload and result and result.get("input_digest")==hashlib.sha256(upload.getvalue()).hexdigest():
+                st.divider();title,download=st.columns([.72,.28],vertical_alignment="center")
+                with title:st.markdown('<div class="eyebrow">Your model readout</div><h3>Prediction and visual explanation</h3>',unsafe_allow_html=True)
+                with download:
+                    report_key=(result.get("input_digest"),result["grade"],tuple(result["probabilities"]))
+                    if st.session_state.get("screen_report_key")!=report_key:
+                        st.session_state["screen_report_key"]=report_key
+                        st.session_state.pop("screen_report_pdf",None)
+                    if "screen_report_pdf" in st.session_state:
+                        st.download_button("Download report (PDF)",data=st.session_state["screen_report_pdf"],file_name="retinascreen_screening_report.pdf",mime="application/pdf",width="stretch")
+                    elif st.button("Prepare PDF report",width="stretch",key="prepare_report"):
+                        with st.spinner("Laying out the report…"):
+                            st.session_state["screen_report_pdf"]=screening_report(result)
+                        st.rerun()
+                left,right=st.columns([.9,1.1],gap="large")
+                with left:
+                    flag="Referable · grade 2–4" if result["referable"] else "Non-referable · grade 0–1"
+                    pill_cls="pill pill-ref" if result["referable"] else "pill"
+                    st.markdown(f'<div class="card"><div class="muted">Predicted severity</div><div class="grade">Grade {result["grade"]} · {result["class_name"]}</div><p><span class="{pill_cls}">{flag}</span></p><span class="muted">Processed in {result["elapsed"]:.2f} s · uncalibrated probabilities</span></div>',unsafe_allow_html=True)
+                    ranked=sorted(enumerate(result["probabilities"]),key=lambda pair:pair[1],reverse=True)
+                    first,second=ranked[:2]
+                    st.markdown(f'<div class="why-card"><div class="eyebrow">Why this grade?</div><br>The classifier selected <b>{CLASSES[first[0]]}</b> because it had the highest model score ({pct(first[1])}). The next closest class was <b>{CLASSES[second[0]]}</b> ({pct(second[1])}). The referral badge follows the project rule: grades 2–4 are marked referable.<br><br><span class="muted">These scores are not calibrated certainty. The image map shows influential regions, not a list of detected lesions.</span></div>',unsafe_allow_html=True)
+                    st.markdown("#### Class probabilities")
+                    st.html(probability_svg(result["probabilities"]))
+                    st.markdown(f'<div class="guidance-card"><b>Professional follow-up context</b><br>{follow_up_note(int(result["grade"]))}</div>',unsafe_allow_html=True)
+                with right:
+                    st.markdown("#### What influenced this output?")
+                    st.caption("Grad-CAM · post-hoc visual explanation")
+                    st.image(result["gradcam"],caption="Red overlay marks regions with greater gradient influence on the selected class.",width=480)
+                    st.caption("This heatmap can help inspect the model's focus, but it does not prove highlighted areas are lesions or explain clinical reasoning.")
 
-with screen:
-    st.markdown('<div class="eyebrow">A closer look · one image at a time</div>',unsafe_allow_html=True)
-    st.subheader("Try the model on a retinal image")
-    st.markdown('<p class="small-note">Choose a clear, centered fundus photo. Your image stays in this local session and is not saved by the app.</p>',unsafe_allow_html=True)
-    if not ready:st.error("The trained checkpoint is missing. Train the model before screening.")
-    else:
-        upload=st.file_uploader("Choose a retinal image",type=["jpg","jpeg","png"],key="fundus",help="JPEG or PNG; 224 × 224 minimum, 24 megapixels maximum.")
-        image=None
-        if upload:
-            raw=upload.getvalue()
-            try:
-                with Image.open(io.BytesIO(raw)) as probe:probe.verify()
-                with Image.open(io.BytesIO(raw)) as decoded:image=decoded.convert("RGB")
-                if min(image.size)<224:st.error("Image dimensions must be at least 224 × 224.")
-                elif image.width*image.height>24_000_000:st.error("Image exceeds the 24-megapixel limit.")
-            except (UnidentifiedImageError,OSError,ValueError):st.error("Could not decode this image. Choose a valid JPEG or PNG.")
-        result=st.session_state.get("screen_result")
-        if upload and image and min(image.size)>=224 and image.width*image.height<=24_000_000:
-            preview,details=st.columns([.95,1.05],gap="large",vertical_alignment="top")
-            with preview:
-                with st.container(border=True):
-                    st.markdown('<div class="eyebrow">Your image</div>',unsafe_allow_html=True)
-                    st.image(image,width=300,caption=f"{image.width} × {image.height} · {upload.name}")
-                    if st.button("Run screening and create map",type="primary",width="stretch"):
-                        with st.status("Preparing the image analysis…",expanded=True) as progress:
-                            try:
-                                progress.write("Loading the trained EfficientNet-B0 checkpoint.")
-                                net,ck,device=cached_model(str(CHECKPOINT.resolve()),CHECKPOINT.stat().st_mtime_ns)
-                                progress.write("Calculating the five class scores and Grad-CAM map.")
-                                start=time.perf_counter()
-                                with st.spinner("The model is analyzing your image…"):out=predict_image(image,net,ck["config"],device)
-                                st.session_state["screen_result"]={**out,"elapsed":time.perf_counter()-start,"filename":upload.name}
-                                progress.update(label="Analysis complete · prediction and map are ready",state="complete",expanded=False)
-                            except Exception as exc:
-                                progress.update(label="Analysis could not be completed",state="error",expanded=True)
-                                st.error(f"Inference failed: {exc}")
-            with details:
-                with st.container(border=True):
-                    st.markdown('<div class="eyebrow">What happens next</div>',unsafe_allow_html=True)
-                    st.markdown('<br><span class="step-dot">1</span><b>Classify</b><p class="small-note">The model estimates probabilities across five DR severity grades.</p><span class="step-dot">2</span><b>Summarize</b><p class="small-note">A simple grade 2–4 rule marks the prediction as referable for this demo.</p><span class="step-dot">3</span><b>Visualize</b><p class="small-note">Grad-CAM highlights image regions with greater influence on its selected class.</p><hr><span class="small-note">A sensitivity view is a model explanation, not evidence of a lesion. Results are uncalibrated and educational.</span>',unsafe_allow_html=True)
-        elif not upload:
-            st.markdown('<div class="upload-card"><div class="eyebrow">A simple three-step study</div><br><span class="step-dot">1</span>Choose a JPEG or PNG&nbsp;&nbsp; <span class="step-dot">2</span>Run the local model&nbsp;&nbsp; <span class="step-dot">3</span>Explore the prediction and map<br><br><span class="small-note">For best results, use a centered, well-lit fundus image at least 224 pixels on each side.</span></div>',unsafe_allow_html=True)
-        if upload and result and result.get("filename")==upload.name:
-            st.divider();title,download=st.columns([.72,.28],vertical_alignment="center")
-            with title:st.markdown('<div class="eyebrow">Your model readout</div><h3>Prediction and visual explanation</h3>',unsafe_allow_html=True)
-            with download:st.download_button("Download report (PDF)",data=screening_report(result),file_name="retinascreen_screening_report.pdf",mime="application/pdf",width="stretch")
-            left,right=st.columns([.9,1.1],gap="large")
+if performance_tab.open:
+    with performance_tab:
+        import pandas as pd
+        st.subheader("Held-out performance")
+        if metrics:
+            st.write(f"Metrics use the deduplicated {metrics.get('split', 'held-out test partition')} (**n={metrics['n']}**).")
+            left,right=st.columns(2,gap="large")
             with left:
-                flag="Referable · grade 2–4" if result["referable"] else "Non-referable · grade 0–1"
-                st.markdown(f'<div class="card"><div class="muted">Predicted severity</div><div class="grade">Grade {result["grade"]} · {result["class_name"]}</div><p><span class="pill">{flag}</span></p><span class="muted">Processed in {result["elapsed"]:.2f} s · uncalibrated probabilities</span></div>',unsafe_allow_html=True)
-                ranked=sorted(enumerate(result["probabilities"]),key=lambda pair:pair[1],reverse=True)
-                first,second=ranked[:2]
-                st.markdown(f'<div class="why-card"><div class="eyebrow">Why this grade?</div><br>The classifier selected <b>{CLASSES[first[0]]}</b> because it had the highest model score ({pct(first[1])}). The next closest class was <b>{CLASSES[second[0]]}</b> ({pct(second[1])}). The referral badge follows the project rule: grades 2–4 are marked referable.<br><br><span class="muted">These scores are not calibrated certainty. The image map shows influential regions, not a list of detected lesions.</span></div>',unsafe_allow_html=True)
-                st.markdown("#### Class probabilities")
-                probability=base64.b64encode(probability_plot(result["probabilities"])).decode("ascii")
-                st.html(f'<img src="data:image/png;base64,{probability}" alt="Fixed-scale vertical scores for all five DR grades" style="display:block;width:100%;height:auto;pointer-events:none;user-select:none;border-radius:8px;">')
-                st.markdown(f'<div class="guidance-card"><b>Professional follow-up context</b><br>{follow_up_note(int(result["grade"]))}</div>',unsafe_allow_html=True)
+                st.markdown("#### Per-grade results");rows=[]
+                for i,n in enumerate(CLASSES):
+                    r=metrics.get("per_class",{}).get(n,{})
+                    rows.append({"Grade":i,"Support":int(r.get("support",0)),"Precision":r.get("precision",0),"Recall":r.get("recall",0),"F1":r.get("f1-score",0)})
+                table=pd.DataFrame(rows,index=list(CLASSES))
+                st.dataframe(table.style.format({"Precision":"{:.3f}","Recall":"{:.3f}","F1":"{:.3f}"}),width="stretch")
+                st.markdown("#### Recall and F1");st.bar_chart(table[["Recall","F1"]],color=["#85a93e","#315b4e"],height=280)
             with right:
-                st.markdown("#### What influenced this output?")
-                st.caption("Grad-CAM · post-hoc visual explanation")
-                st.image(result["gradcam"],caption="Red overlay marks regions with greater gradient influence on the selected class.",width=480)
-                st.caption("This heatmap can help inspect the model's focus, but it does not prove highlighted areas are lesions or explain clinical reasoning.")
+                st.markdown("#### Confusion matrix");cm=REPORTS/"test_confusion_matrix.png"
+                if cm.is_file():st.image(str(cm),caption="Rows are true grades; columns are predictions.",width="stretch")
+                st.markdown("#### Binary screening");a,b=st.columns(2);a.metric("Sensitivity",pct(metrics.get("referable_sensitivity")));b.metric("Specificity",pct(metrics.get("referable_specificity")))
+                st.caption("Referable means grades 2–4, derived from five-class predictions.")
+            if bootstrap:
+                st.markdown("#### Test-set uncertainty · stratified bootstrap");items=[]
+                labels={"accuracy":"Accuracy","macro_f1":"Macro-F1","quadratic_weighted_kappa":"QWK","referable_sensitivity":"Sensitivity","referable_specificity":"Specificity"}
+                for key,label in labels.items():
+                    q=bootstrap["metrics"][key];items.append({"Metric":label,"Estimate":q["estimate"],"Lower 95%":q["lower_95"],"Upper 95%":q["upper_95"]})
+                st.dataframe(pd.DataFrame(items).set_index("Metric").style.format("{:.3f}"),width="stretch")
+        else:st.info("Run python demo.py --accuracy after training to generate metrics.")
+        ablation=REPORTS/"loss_weighting_ablation.csv"
+        if ablation.is_file() and (metrics or {}).get("dataset")=="IDRiD":
+            st.divider();st.markdown("#### Class-weighting ablation · validation only")
+            st.caption("Same 80-image validation split; official test set was not used.")
+            plot=REPORTS/"loss_weighting_ablation.png"
+            if plot.is_file():st.image(str(plot),width="stretch")
+            st.dataframe(pd.read_csv(ablation),width="stretch",hide_index=True)
 
-with performance:
-    st.subheader("Held-out performance")
-    if metrics:
-        st.write(f"Metrics use the deduplicated official test set (**n={metrics['n']}**).")
+if about_tab.open:
+    with about_tab:
+        st.markdown('<div class="eyebrow">Model &amp; Methodology</div>',unsafe_allow_html=True)
+        st.subheader("Transparent Five-Grade DR Baseline")
+        st.write("RetinaScreen evaluates an EfficientNet-B0 classifier trained on five diabetic retinopathy severity grades, pairing held-out test metrics and bootstrap confidence intervals with per-image Grad-CAM attribution.")
         left,right=st.columns(2,gap="large")
         with left:
-            st.markdown("#### Per-grade results");rows=[]
-            for i,n in enumerate(CLASSES):
-                r=metrics.get("per_class",{}).get(n,{})
-                rows.append({"Grade":i,"Support":int(r.get("support",0)),"Precision":r.get("precision",0),"Recall":r.get("recall",0),"F1":r.get("f1-score",0)})
-            table=pd.DataFrame(rows,index=list(CLASSES))
-            st.dataframe(table.style.format({"Precision":"{:.3f}","Recall":"{:.3f}","F1":"{:.3f}"}),width="stretch")
-            st.markdown("#### Recall and F1");st.bar_chart(table[["Recall","F1"]],color=["#85a93e","#315b4e"],height=280)
+            with st.container(border=True):
+                st.markdown("#### Model at a glance")
+                status="Trained checkpoint available" if ready else "Checkpoint missing · train before screening"
+                st.markdown(f"**Status** · {status}  \n**Architecture** · ImageNet EfficientNet-B0 with five outputs.  \n**Input** · 224 × 224, ImageNet normalization.  \n**Training** · AdamW, inverse-square-root class weighting, seed 42, early stopping on validation loss.  \n**Explanation** · Grad-CAM at the final feature block.")
         with right:
-            st.markdown("#### Confusion matrix");cm=REPORTS/"test_confusion_matrix.png"
-            if cm.is_file():st.image(str(cm),caption="Rows are true grades; columns are predictions.",width="stretch")
-            st.markdown("#### Binary screening");a,b=st.columns(2);a.metric("Sensitivity",pct(metrics.get("referable_sensitivity")));b.metric("Specificity",pct(metrics.get("referable_specificity")))
-            st.caption("Referable means grades 2–4, derived from five-class predictions.")
-        if bootstrap:
-            st.markdown("#### Test-set uncertainty · stratified bootstrap");items=[]
-            labels={"accuracy":"Accuracy","macro_f1":"Macro-F1","quadratic_weighted_kappa":"QWK","referable_sensitivity":"Sensitivity","referable_specificity":"Specificity"}
-            for key,label in labels.items():
-                q=bootstrap["metrics"][key];items.append({"Metric":label,"Estimate":q["estimate"],"Lower 95%":q["lower_95"],"Upper 95%":q["upper_95"]})
-            st.dataframe(pd.DataFrame(items).set_index("Metric").style.format("{:.3f}"),width="stretch")
-    else:st.info("Run python demo.py --accuracy after training to generate metrics.")
-    ablation=REPORTS/"loss_weighting_ablation.csv"
-    if ablation.is_file():
-        st.divider();st.markdown("#### Class-weighting ablation · validation only")
-        st.caption("Same 80-image validation split; official test set was not used.")
-        plot=REPORTS/"loss_weighting_ablation.png"
-        if plot.is_file():st.image(str(plot),width="stretch")
-        st.dataframe(pd.read_csv(ablation),width="stretch",hide_index=True)
-
-with about:
-    st.markdown('<div class="eyebrow">The choices behind this demo</div>',unsafe_allow_html=True)
-    st.subheader("A small, transparent baseline")
-    st.write("This project explores how a familiar image-classification model handles a five-level diabetic-retinopathy grading task. The goal is to make the experiment inspectable: show the training history, report held-out results, and give a visual view of what influenced each prediction.")
-    left,right=st.columns(2,gap="large")
-    with left:
-        with st.container(border=True):
-            st.markdown("#### Model at a glance")
-            status="Trained checkpoint available" if ready else "Checkpoint missing · train before screening"
-            st.markdown(f"**Status** · {status}  \n**Architecture** · ImageNet EfficientNet-B0 with five outputs.  \n**Input** · 224 × 224, ImageNet normalization.  \n**Training** · AdamW, inverse-square-root class weighting, seed 42, early stopping on validation loss.  \n**Explanation** · Grad-CAM at the final feature block.")
-    with right:
-        with st.container(border=True):
-            st.markdown("#### Data and care")
-            st.markdown("**Dataset** · Indian Diabetic Retinopathy Image Dataset (IDRiD), Disease Grading task.  \n**Source** · IEEE DataPort; IDRiD was introduced by Porwal and colleagues.  \n**Privacy** · Uploaded image bytes are used for local inference and are not saved by this UI.  \n**Limit** · Small test set, uncalibrated scores, no external validation.")
-    st.warning("Academic demonstration only. Small test set and low recall for some grades. Not clinically validated; do not use for care.")
-    st.markdown("#### References")
-    st.markdown("- [IDRiD on IEEE DataPort](https://ieee-dataport.org/open-access/indian-diabetic-retinopathy-image-dataset-idrid)  \n- [IDRiD dataset details and grading task](https://idrid.grand-challenge.org/Data/)  \n- [IDRiD data descriptor · Porwal et al.](https://www.mdpi.com/2306-5729/3/3/25)")
+            with st.container(border=True):
+                st.markdown("#### Data and care")
+                st.markdown("**Dataset** · APTOS 2019 Blindness Detection (3,662 labeled fundus images; 3,534 unique after exact-duplicate removal, split 70/15/15).  \n**Source** · Aravind Eye Hospital / Kaggle APTOS 2019.  \n**Privacy** · Uploaded image bytes are used for local inference and are not saved by this UI.  \n**Limit** · Single-dataset split, uncalibrated scores, no external validation.")
+        st.warning("Academic demonstration only. Uncalibrated scores and class imbalance limitations. Not clinically validated; do not use for care.")
+        st.markdown("#### References")
+        st.markdown("- [APTOS 2019 Blindness Detection on Kaggle](https://www.kaggle.com/c/aptos2019-blindness-detection)  \n- [EfficientNet: Rethinking Model Scaling (Tan & Le, 2019)](https://arxiv.org/abs/1905.11946)  \n- [Grad-CAM: Visual Explanations from Deep Networks (Selvaraju et al., 2017)](https://arxiv.org/abs/1610.02391)")

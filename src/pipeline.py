@@ -33,7 +33,77 @@ def _read(part):
     if missing: raise FileNotFoundError(f"Missing image: {missing[0]}")
     return out
 
-def manifest(val_fraction=.2,seed=42,save=True):
+def _read_aptos(data_dir, cache_size=256):
+    src=Path(data_dir)
+    csv_path=src/"train.csv"
+    img_dir=src/"train_images"
+    if not csv_path.is_file() or not img_dir.is_dir():
+        raise FileNotFoundError(f"Expected APTOS train.csv and train_images in {src}")
+    df=pd.read_csv(csv_path,skipinitialspace=True)
+    df.columns=[str(c).strip() for c in df.columns]
+    if "id_code" not in df or "diagnosis" not in df:
+        raise ValueError(f"Unexpected APTOS label columns: {list(df.columns)}")
+    out=df[["id_code","diagnosis"]].rename(columns={"id_code":"image_id","diagnosis":"label"})
+    out.image_id=out.image_id.astype(str).str.strip()
+    out.label=pd.to_numeric(out.label,errors="raise").astype(int)
+    if out.image_id.duplicated().any() or not out.label.between(0,4).all():
+        raise ValueError("Duplicate IDs or invalid labels in APTOS train.csv")
+    out["source_path"]=out.image_id.map(lambda x:str(img_dir/f"{x}.png"))
+    missing=[p for p in out.source_path if not Path(p).is_file()]
+    if missing: raise FileNotFoundError(f"Missing image: {missing[0]}")
+    cache_dir=ROOT/"data"/"aptos_cache"
+    cache_dir.mkdir(parents=True,exist_ok=True)
+    hashes={}; keep=[]; excluded=[]
+    for idx,r in enumerate(out.itertuples()):
+        h=hashlib.sha256(Path(r.source_path).read_bytes()).hexdigest()
+        if h in hashes:
+            excluded.append({"image_id":r.image_id,"split":"all","duplicate_of":hashes[h],"duplicate_split":"all"})
+            continue
+        hashes[h]=r.image_id; keep.append(idx)
+    if excluded:
+        print(f"Excluded {len(excluded)} exact duplicate image(s) before splitting.")
+    out=out.iloc[keep].reset_index(drop=True)
+    cached_paths=[]
+    created=0
+    for r in out.itertuples():
+        dst=cache_dir/f"{r.image_id}.jpg"
+        if not dst.is_file():
+            with Image.open(r.source_path) as im:
+                im.convert("RGB").resize((cache_size,cache_size),Image.Resampling.BILINEAR).save(dst,format="JPEG",quality=95)
+            created+=1
+        cached_paths.append(str(dst))
+    if created:
+        print(f"Cached {created} resized ({cache_size}x{cache_size}) APTOS images in {cache_dir}")
+    out["image_path"]=cached_paths
+    return out[["image_id","label","image_path"]], excluded
+
+def manifest_aptos(data_dir, val_fraction=.15, test_fraction=.15, seed=42, save=True):
+    if not 0<val_fraction<1 or not 0<test_fraction<1 or val_fraction+test_fraction>=1:
+        raise ValueError("validation_fraction and test_fraction must be in (0,1) and sum to < 1")
+    split_file=ROOT/"data"/"splits"/"aptos_split.csv"
+    if not save and split_file.is_file():
+        saved=pd.read_csv(split_file)
+        saved["image_path"]=saved["image_path"].map(lambda p:str((ROOT/p).resolve()))
+        return saved
+    unique_df, excluded=_read_aptos(data_dir)
+    tr_val, te=train_test_split(unique_df,test_size=test_fraction,random_state=seed,stratify=unique_df.label)
+    rel_val=val_fraction/(1.0-test_fraction)
+    tr, va=train_test_split(tr_val,test_size=rel_val,random_state=seed,stratify=tr_val.label)
+    frames=[]
+    for name,frame in (("train",tr),("validation",va),("test",te)):
+        f=frame.copy(); f["split"]=name; frames.append(f)
+    result=pd.concat(frames,ignore_index=True)
+    if save:
+        split_file.parent.mkdir(parents=True,exist_ok=True)
+        saved=result.sort_values(["split","image_id"]).copy()
+        saved["image_path"]=saved["image_path"].map(lambda p:Path(p).resolve().relative_to(ROOT).as_posix())
+        saved.to_csv(split_file,index=False)
+        pd.DataFrame(excluded,columns=["image_id","split","duplicate_of","duplicate_split"]).to_csv(split_file.parent/"aptos_excluded_exact_duplicates.csv",index=False)
+    return result
+
+def manifest(val_fraction=.2,seed=42,save=True,cfg=None):
+    if cfg and cfg.get("dataset")=="aptos":
+        return manifest_aptos(cfg["data_dir"],float(cfg.get("validation_fraction",val_fraction)),float(cfg.get("test_fraction",0.15)),seed,save=save)
     if not 0<val_fraction<1: raise ValueError("validation_fraction must be between 0 and 1")
     tv=_read("Training"); test=_read("Testing")
     tr,va=train_test_split(tv,test_size=val_fraction,random_state=seed,stratify=tv.label)
@@ -90,7 +160,7 @@ def train(args):
     random.seed(seed); np.random.seed(seed); torch.manual_seed(seed)
     if torch.cuda.is_available(): torch.cuda.manual_seed_all(seed)
     device=torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    rows=manifest(float(cfg["validation_fraction"]),seed)
+    rows=manifest(float(cfg["validation_fraction"]),seed,cfg=cfg)
     frames={s:rows[rows.split==s].reset_index(drop=True) for s in ("train","validation")}
     for s,f in frames.items(): print(f"{s}: {len(f)}; grades={f.label.value_counts().sort_index().to_dict()}")
     loaders={s:DataLoader(Fundus(f,int(cfg["image_size"]),s=="train"),batch_size=int(cfg["batch_size"]),shuffle=s=="train",num_workers=0,pin_memory=device.type=="cuda") for s,f in frames.items()}
@@ -120,7 +190,11 @@ def train(args):
         else:
             stale+=1
             if stale>=int(cfg["patience"]): print("Early stopping."); break
-    (ROOT/"reports").mkdir(exist_ok=True); (ROOT/"reports"/f"training_history_{Path(args.checkpoint_name).stem}.json").write_text(json.dumps(history,indent=2),encoding="utf-8")
+    (ROOT/"reports").mkdir(exist_ok=True)
+    hist_text=json.dumps(history,indent=2)
+    (ROOT/"reports"/f"training_history_{Path(args.checkpoint_name).stem}.json").write_text(hist_text,encoding="utf-8")
+    if Path(args.checkpoint_name).stem=="best_model":
+        (ROOT/"reports"/"training_history.json").write_text(hist_text,encoding="utf-8")
     print(f"Checkpoint: {out/args.checkpoint_name}\nNext: python demo.py --accuracy")
 
 def evaluate(checkpoint=None, split="test"):
@@ -128,7 +202,7 @@ def evaluate(checkpoint=None, split="test"):
     if not path.is_file(): raise FileNotFoundError(f"Train first; missing checkpoint {path}")
     device=torch.device("cuda" if torch.cuda.is_available() else "cpu"); net,ck=load_model(path,device); cfg=ck["config"]
     if split not in ("validation","test"): raise ValueError("split must be validation or test")
-    rows=manifest(float(cfg["validation_fraction"]),int(ck["seed"]),save=False); subset=rows[rows.split==split].reset_index(drop=True)
+    rows=manifest(float(cfg["validation_fraction"]),int(ck["seed"]),save=False,cfg=cfg); subset=rows[rows.split==split].reset_index(drop=True)
     loader=DataLoader(Fundus(subset,int(cfg["image_size"]),False),batch_size=int(cfg["batch_size"]),shuffle=False,num_workers=0)
     ys=[]; ps=[]; names=[]; probs=[]
     with torch.inference_mode():
@@ -137,7 +211,9 @@ def evaluate(checkpoint=None, split="test"):
     y=np.array(ys); p=np.array(ps); cm=confusion_matrix(y,p,labels=np.arange(5))
     rep=classification_report(y,p,labels=np.arange(5),target_names=CLASSES,output_dict=True,zero_division=0)
     ry=y>=2; rp=p>=2; tp=int((ry&rp).sum()); fn=int((ry&~rp).sum()); tn=int((~ry&~rp).sum()); fp=int((~ry&rp).sum())
-    result={"dataset":"IDRiD","split":"official testing set" if split=="test" else "validation partition","n":len(y),"accuracy":float(accuracy_score(y,p)),
+    ds_name="APTOS 2019" if cfg.get("dataset")=="aptos" else "IDRiD"
+    split_name=("held-out test partition" if ds_name=="APTOS 2019" else "official testing set") if split=="test" else "validation partition"
+    result={"dataset":ds_name,"split":split_name,"n":len(y),"accuracy":float(accuracy_score(y,p)),
       "macro_f1":float(f1_score(y,p,average="macro",zero_division=0)),"quadratic_weighted_kappa":float(cohen_kappa_score(y,p,weights="quadratic")),
       "per_class":{c:{k:float(rep[c][k]) for k in ("precision","recall","f1-score","support")} for c in CLASSES},
       "referable_definition":"five-class argmax grades 2-4","referable_sensitivity":tp/(tp+fn) if tp+fn else None,
@@ -150,7 +226,7 @@ def evaluate(checkpoint=None, split="test"):
         w=csv.writer(f); w.writerow(["image_id","true_grade","predicted_grade",*[f"prob_grade_{i}" for i in range(5)]])
         w.writerows([[names[i],int(y[i]),int(p[i]),*map(float,probs[i])] for i in range(len(y))])
     import matplotlib.pyplot as plt
-    fig,ax=plt.subplots(figsize=(7,6)); ax.imshow(cm,cmap="Blues"); ax.set(xticks=range(5),yticks=range(5),xticklabels=range(5),yticklabels=range(5),xlabel="Predicted grade",ylabel="True grade",title=f"IDRiD {split} confusion matrix")
+    fig,ax=plt.subplots(figsize=(7,6)); ax.imshow(cm,cmap="Blues"); ax.set(xticks=range(5),yticks=range(5),xticklabels=range(5),yticklabels=range(5),xlabel="Predicted grade",ylabel="True grade",title=f"{ds_name} {split} confusion matrix")
     for (i,j),v in np.ndenumerate(cm): ax.text(j,i,str(v),ha="center",va="center")
     fig.tight_layout(); fig.savefig(out/f"{prefix}_confusion_matrix.png",dpi=160); plt.close(fig)
     print(json.dumps(result,indent=2)); return result
@@ -170,9 +246,12 @@ def predict_image(image,net,cfg,device):
     finally:
         handle_a.remove(); handle_g.remove()
     cam=torch.relu((gradients[-1][0].mean((1,2),keepdim=True)*activations[-1][0]).sum(0))
-    cam=torch.nn.functional.interpolate(cam[None,None],size=(image.height,image.width),mode="bilinear",align_corners=False)[0,0].detach().cpu().numpy()
+    scale=min(1.0,1200/max(image.size))
+    map_size=(max(1,round(image.height*scale)),max(1,round(image.width*scale)))
+    cam=torch.nn.functional.interpolate(cam[None,None],size=map_size,mode="bilinear",align_corners=False)[0,0].detach().cpu().numpy()
     cam=(cam-cam.min())/(cam.max()-cam.min()+1e-8)
-    base=np.asarray(image).astype(np.float32); heat=np.zeros_like(base); heat[:,:,0]=cam*255
+    display_image=image.resize((map_size[1],map_size[0]),Image.Resampling.LANCZOS) if scale<1 else image
+    base=np.asarray(display_image).astype(np.float32); heat=np.zeros_like(base); heat[:,:,0]=cam*255
     overlay=(.58*base+.42*heat).clip(0,255).astype("uint8")
     return {"grade":grade,"class_name":CLASSES[grade],"probabilities":probs,"referable":grade>=2,"gradcam":Image.fromarray(overlay)}
 
