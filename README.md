@@ -36,13 +36,19 @@ python -m src.pipeline evaluate
 streamlit run app/app.py
 ```
 
-The training configuration is in `configs/aptos.yaml`. It uses 224-pixel inputs, ImageNet normalization, inverse-square-root weighted cross-entropy, AdamW, seed 42, and early stopping by validation loss. Pretrained weights are downloaded the first time unless `--no-pretrained` is passed. Training writes the checkpoint and history locally; checkpoints are intentionally excluded from Git.
+The current selected configuration uses 224-pixel inputs, inverse-square-root weighted cross-entropy, AdamW, seed 42, learning rate `0.00003`, and weight decay `0.0001`. The checkpoint was selected with the validation-only search described below. Training writes the checkpoint locally; checkpoints are intentionally excluded from Git.
 
 The dashboard supports one-image screening, five class scores, Grad-CAM, a downloadable PDF report, held-out metrics, and the model/data notes. Uploaded images are processed in the local app session and are not saved by the dashboard.
 
+## Hyperparameter search
+
+We used a small, compute-conscious six-candidate search rather than a full grid. Each candidate continued from the same existing EfficientNet-B0 checkpoint for one additional epoch on the training split. We varied learning rate (0.00001, 0.00003, 0.0001, 0.0003) and weight decay (0.00001, 0.0001, 0.001). The data split, seed, image size, batch size, augmentation, and inverse-square-root class weighting were held fixed. The best candidate was chosen by validation Macro-F1, with quadratic weighted kappa and accuracy as tie-breakers. The held-out test set was not used for selection.
+
+The selected values are learning rate `0.00003` and weight decay `0.0001`. Validation Macro-F1 was 0.676. The weight-decay variants tied on the reported validation metrics, so the original decay value was retained. On the final test partition, accuracy was 84.0% (446/531), compared with 83.6% before tuning; Macro-F1 was 69.0%, compared with 69.4%. This limited search provides a practical candidate, not proof of a global optimum. Candidate results are in `reports/hyperparameter_search.csv` and the repeatable procedure is `scripts/tune_hyperparameters.py`.
+
 ## Compare model approaches
 
-The Performance page includes a comparison table for the current EfficientNet-B0 image model and three alternative classifiers: logistic regression (a simple linear decision rule), an RBF support vector machine (a flexible nonlinear decision rule), and a random forest (a vote across decision trees). The alternatives use the same pooled features extracted by the trained EfficientNet-B0 and the same fixed train/test split. This isolates the effect of the decision method; it is **not** a comparison of independently trained image architectures. The held-out test split is only used for scoring, not training or model selection.
+The Performance page includes a comparison table for the current EfficientNet-B0 image model and three alternative classifiers: logistic regression (a simple linear decision rule), an RBF support vector machine (a flexible nonlinear decision rule), and a random forest (a vote across decision trees). The alternatives use the same pooled features extracted by the tuned EfficientNet-B0 and the same fixed train/test split. This isolates the effect of the decision method; it is **not** a comparison of independently trained image architectures. The held-out test split is only used for scoring, not training or model selection.
 
 After training the baseline, create or refresh the table with:
 
@@ -56,12 +62,12 @@ Measured on the same 531 held-out images:
 
 | Model approach | Accuracy | Macro-F1 | Quadratic weighted kappa |
 |---|---:|---:|---:|
-| EfficientNet-B0 image model | 83.6% | 0.694 | 0.896 |
-| Logistic regression on image features | 83.2% | 0.679 | 0.883 |
-| RBF support vector machine on image features | 83.6% | 0.685 | 0.903 |
-| Random forest on image features | 84.4% | 0.702 | 0.902 |
+| EfficientNet-B0 image model (tuned) | 84.0% | 0.690 | 0.892 |
+| Logistic regression on image features | 83.8% | 0.687 | 0.895 |
+| RBF support vector machine on image features | 84.4% | 0.696 | 0.906 |
+| Random forest on image features | 84.2% | 0.689 | 0.906 |
 
-These are single-split research results. The alternative classifiers reuse features learned by the baseline, so they should not be described as independent neural-network architectures or as a clinical benchmark.
+These are single-split research results. The alternative classifiers reuse features learned by the tuned model, so they should not be described as independent neural-network architectures or as a clinical benchmark.
 
 ## Current held-out results
 
@@ -69,11 +75,11 @@ The saved APTOS held-out partition has 531 images. Its measured results are:
 
 | Measure | Result | 95% stratified bootstrap interval |
 |---|---:|---:|
-| Accuracy | 83.6% | 80.8–86.4% |
-| Macro-F1 | 69.4% | 63.8–74.7% |
-| Quadratic weighted kappa | 0.896 | 0.868–0.922 |
-| Referable sensitivity (grades 2–4) | 91.9% | 88.1–95.2% |
-| Referable specificity (grades 0–1) | 93.8% | 91.3–96.0% |
+| Accuracy | 84.0% | 81.2–86.6% |
+| Macro-F1 | 69.0% | 63.2–74.6% |
+| Quadratic weighted kappa | 0.892 | 0.863–0.918 |
+| Referable sensitivity (grades 2–4) | 91.4% | 87.6–94.8% |
+| Referable specificity (grades 0–1) | 94.4% | 92.2–96.6% |
 
 The results are from one stratified split of one dataset. They are not a head-to-head comparison with published systems, do not establish performance on other cameras or populations, and do not indicate clinical reliability. Per-grade metrics and confusion matrix are generated by evaluation. Bootstrap intervals quantify sampling uncertainty for this split only.
 
