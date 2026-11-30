@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="0;url=web/">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RetinaScreen</title>
+</head>
+<body>
+<p>Opening <a id="site" href="web/">RetinaScreen…</a></p>
+<script>
+const target = new URL("web/", location.href);
+target.search = location.search;
+target.hash = location.hash;
+location.replace(target.href);
+</script>
+</body>
+</html>
