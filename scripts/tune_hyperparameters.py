@@ -21,7 +21,7 @@ TRIALS = [
 
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument("--repo",type=Path,required=True); args=ap.parse_args()
-    root=args.repo.resolve(); base_path=root/"artifacts/checkpoints/best_model.pt"
+    root=args.repo.resolve(); checkpoint_dir=root/"artifacts/checkpoints"; backup_path=checkpoint_dir/"best_model_pre_tuning.pt"; base_path=backup_path if backup_path.is_file() else checkpoint_dir/"best_model.pt"
     if not base_path.is_file(): raise FileNotFoundError(f"Baseline checkpoint missing: {base_path}")
     device=torch.device("cuda" if torch.cuda.is_available() else "cpu")
     torch.set_num_threads(min(4,torch.get_num_threads()))
@@ -73,6 +73,7 @@ def main():
     return winner
 
 if __name__=="__main__": main()
+
 
 
 
