@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - "web/**"
+      - "reports/model_comparison.json"
+      - "reports/test_bootstrap_ci.json"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 permissions:
@@ -22,6 +24,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Sync saved evaluation data into the site
+        run: |
+          cp reports/model_comparison.json web/model_comparison.json
+          cp reports/test_bootstrap_ci.json web/test_bootstrap_ci.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web

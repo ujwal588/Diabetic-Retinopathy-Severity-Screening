@@ -1,5 +1,7 @@
 # RetinaScreen: Diabetic Retinopathy Severity Screening
 
+**[Open the live website](https://ujwal588.github.io/Diabetic-Retinopathy-Severity-Screening/)** · [GitHub repository](https://github.com/ujwal588/Diabetic-Retinopathy-Severity-Screening)
+
 An academic research prototype for five-grade diabetic retinopathy (DR) classification from retinal fundus photographs. It uses an ImageNet-initialized EfficientNet-B0 classifier, a referable-DR rule, and Grad-CAM visual attribution. It is not clinically validated and must not be used to make medical decisions.
 
 ## Dataset and split
@@ -56,12 +58,12 @@ It saves the selected settings to `reports/comparison_hyperparameter_search.json
 
 Measured on the same 531 held-out images:
 
-| Model approach | Accuracy | Macro-F1 | Quadratic weighted kappa |
-|---|---:|---:|---:|
-| EfficientNet-B0 image model | 84.0% | 0.690 | 0.892 |
-| Logistic regression on image features | 84.4% | 0.699 | 0.906 |
-| RBF support vector machine on image features | 84.6% | 0.699 | 0.907 |
-| Random forest on image features | 84.0% | 0.698 | 0.900 |
+| Model approach | Accuracy | Macro-F1 | Quadratic weighted kappa | Referable sensitivity | Referable specificity |
+|---|---:|---:|---:|---:|---:|
+| EfficientNet-B0 image model | 84.0% | 0.690 | 0.892 | 91.4% | 94.4% |
+| Logistic regression on shared image features | 84.4% | 0.699 | 0.906 | 93.3% | 93.8% |
+| RBF support vector machine on shared image features | 84.6% | 0.699 | 0.907 | 93.8% | 94.1% |
+| Random forest on shared image features | 84.0% | 0.698 | 0.900 | 92.4% | 93.8% |
 
 The alternatives reuse features learned by EfficientNet-B0. They are different classifiers on a shared image representation, not separately trained image architectures.
 
@@ -70,6 +72,12 @@ The alternatives reuse features learned by EfficientNet-B0. They are different c
 APTOS is imbalanced: the training split contains 1,258 No DR images and 127 Severe images (about a 9.9:1 ratio). We compared ordinary cross-entropy with inverse-square-root class weighting. At the original learning rate (0.0003), unweighted loss had higher validation Macro-F1 (0.651 vs. 0.642). In the saved lower-learning-rate candidates, inverse-square-root weighting at learning rate 0.00003 reached validation Macro-F1 0.676, compared with 0.658 for the matching unweighted candidate. We selected weighting together with that learning rate based on validation Macro-F1; rare classes receive more contribution to the training loss, but weighting is not guaranteed to improve every grade or metric.
 
 The learning-rate candidates were 0.00001, 0.00003, and 0.0001; weight-decay candidates were 0.00001, 0.0001, and 0.001. Each candidate continued from the same preserved checkpoint for one epoch. The search was stepwise, not a full factorial grid across all settings. Validation Macro-F1 was the main selection measure because it weights all five grades equally; quadratic weighted kappa and accuracy were tie-breakers. The held-out test partition was not used for model selection. See `reports/hyperparameter_search.csv` and `.json` for the tested candidates and scores.
+
+## Live website and charts
+
+The [GitHub Pages website](https://ujwal588.github.io/Diabetic-Retinopathy-Severity-Screening/) now visualizes the four-model comparison, validation Macro-F1 candidates behind the selected loss setting, training-set class imbalance, and per-grade recall. It also shows bootstrap uncertainty intervals. The website is static and does not host the Python model; use the local Streamlit dashboard for image upload and predictions.
+
+The website's comparison chart and table are populated from the committed model-comparison report. The Pages workflow syncs the saved report files during deployment, so publishing updated evaluation results refreshes the charts.
 
 ## Current held-out results
 
