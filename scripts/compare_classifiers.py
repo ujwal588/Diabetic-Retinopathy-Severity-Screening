@@ -92,7 +92,7 @@ def main():
         "seed": int(ck["seed"]),
         "train_images": int(len(train_rows)),
         "test_images": int(len(test_rows)),
-        "feature_source": "EfficientNet-B0 pooled features from the trained baseline checkpoint",
+        "feature_source": "EfficientNet-B0 pooled features from the tuned checkpoint",
         "selection": "No model or threshold was selected using the held-out test results",
     }
     (ROOT / "reports" / "model_comparison.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
@@ -102,3 +102,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
