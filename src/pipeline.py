@@ -81,9 +81,14 @@ def manifest_aptos(data_dir, val_fraction=.15, test_fraction=.15, seed=42, save=
     if not 0<val_fraction<1 or not 0<test_fraction<1 or val_fraction+test_fraction>=1:
         raise ValueError("validation_fraction and test_fraction must be in (0,1) and sum to < 1")
     split_file=ROOT/"data"/"splits"/"aptos_split.csv"
-    if not save and split_file.is_file():
+    source=Path(data_dir)
+    source_available=(source/"train.csv").is_file() and (source/"train_images").is_dir()
+    if split_file.is_file() and (not save or not source_available):
         saved=pd.read_csv(split_file)
         saved["image_path"]=saved["image_path"].map(lambda p:str((ROOT/p).resolve()))
+        missing=[p for p in saved.image_path if not Path(p).is_file()]
+        if missing:
+            raise FileNotFoundError(f"Saved APTOS split references a missing image: {missing[0]}")
         return saved
     unique_df, excluded=_read_aptos(data_dir)
     tr_val, te=train_test_split(unique_df,test_size=test_fraction,random_state=seed,stratify=unique_df.label)
@@ -282,3 +287,4 @@ def main():
     else: predict(a.image,a.checkpoint)
 
 if __name__=="__main__": main()
+
