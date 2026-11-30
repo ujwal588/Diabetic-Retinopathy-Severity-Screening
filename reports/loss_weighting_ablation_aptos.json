@@ -1,0 +1,52 @@
+{
+  "dataset": "APTOS 2019",
+  "method": "Baseline-only loss-weighting ablation using the preserved pre-tuning checkpoint and original optimizer (learning rate 0.0003, weight decay 0.0001); one additional epoch per method.",
+  "selection_metric": "validation Macro-F1; tie-break QWK then accuracy",
+  "test_used_for_selection": false,
+  "candidates": [
+    {
+      "loss_weighting": "none",
+      "checkpoint": "aptos_loss_none.pt",
+      "n_validation": 530,
+      "validation_accuracy": 0.8264150943396227,
+      "validation_macro_f1": 0.6507764747160352,
+      "validation_qwk": 0.8886690747429842,
+      "recall_0_No DR": 0.9777777777777777,
+      "recall_1_Mild": 0.37254901960784315,
+      "recall_2_Moderate": 0.8857142857142857,
+      "recall_3_Severe": 0.37037037037037035,
+      "recall_4_Proliferative DR": 0.5
+    },
+    {
+      "loss_weighting": "inverse_sqrt",
+      "checkpoint": "aptos_loss_inverse_sqrt.pt",
+      "n_validation": 530,
+      "validation_accuracy": 0.8113207547169812,
+      "validation_macro_f1": 0.6421913739793828,
+      "validation_qwk": 0.8737944307320945,
+      "recall_0_No DR": 0.9740740740740741,
+      "recall_1_Mild": 0.47058823529411764,
+      "recall_2_Moderate": 0.7928571428571428,
+      "recall_3_Severe": 0.37037037037037035,
+      "recall_4_Proliferative DR": 0.5238095238095238
+    }
+  ],
+  "baseline_optimizer": {
+    "learning_rate": 0.0003,
+    "weight_decay": 0.0001
+  },
+  "scope": "This isolates the loss choice only at the original optimizer settings. The final setting was selected from the combined saved validation candidates in hyperparameter_search.json.",
+  "winner_at_baseline_optimizer": {
+    "loss_weighting": "none",
+    "checkpoint": "aptos_loss_none.pt",
+    "n_validation": 530,
+    "validation_accuracy": 0.8264150943396227,
+    "validation_macro_f1": 0.6507764747160352,
+    "validation_qwk": 0.8886690747429842,
+    "recall_0_No DR": 0.9777777777777777,
+    "recall_1_Mild": 0.37254901960784315,
+    "recall_2_Moderate": 0.8857142857142857,
+    "recall_3_Severe": 0.37037037037037035,
+    "recall_4_Proliferative DR": 0.5
+  }
+}

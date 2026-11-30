@@ -1,10 +1,79 @@
 {
   "dataset": "APTOS 2019",
-  "split": "same fixed, deduplicated held-out test partition",
-  "seed": 42,
-  "train_images": 2473,
-  "test_images": 531,
-  "feature_source": "EfficientNet-B0 pooled features from the tuned checkpoint",
-  "selection": "No model or threshold was selected using the held-out test results"
+  "feature_source": "pooled features from selected EfficientNet-B0 checkpoint",
+  "training_images": 2473,
+  "held_out_test_images": 531,
+  "procedure": "RandomizedSearchCV; 8 sampled settings per classifier; 3-fold stratified CV; macro-F1 selection; each best estimator refit on all training features",
+  "held_out_test_used_for_tuning": false,
+  "classifiers": {
+    "Logistic regression": {
+      "best_parameters": {
+        "logisticregression__C": 0.07081203049440488
+      },
+      "best_cv_macro_f1": 0.886688376308252,
+      "cv_folds": 3,
+      "trials": 8
+    },
+    "RBF support vector machine": {
+      "best_parameters": {
+        "svc__C": 1.5965929182980363,
+        "svc__gamma": 0.001
+      },
+      "best_cv_macro_f1": 0.8992347409221337,
+      "cv_folds": 3,
+      "trials": 8
+    },
+    "Random forest": {
+      "best_parameters": {
+        "n_estimators": 400,
+        "min_samples_leaf": 4,
+        "max_features": "sqrt"
+      },
+      "best_cv_macro_f1": 0.8887402320366635,
+      "cv_folds": 3,
+      "trials": 8
+    }
+  },
+  "test_metrics": [
+    {
+      "Model": "EfficientNet-B0",
+      "Approach": "Fine-tuned end-to-end image model",
+      "Accuracy": 0.839924670433145,
+      "Macro-F1": 0.6901132135262762,
+      "Quadratic weighted kappa": 0.8922070598849667,
+      "Referable sensitivity": 0.9142857142857143,
+      "Referable specificity": 0.9439252336448598,
+      "Test images": 531
+    },
+    {
+      "Model": "Logistic regression",
+      "Approach": "Tuned on training data with 3-fold stratified CV; shared EfficientNet features",
+      "Accuracy": 0.8436911487758946,
+      "Macro-F1": 0.6988619896998982,
+      "Quadratic weighted kappa": 0.9057891488120723,
+      "Referable sensitivity": 0.9333333333333333,
+      "Referable specificity": 0.9376947040498442,
+      "Test images": 531
+    },
+    {
+      "Model": "RBF support vector machine",
+      "Approach": "Tuned on training data with 3-fold stratified CV; shared EfficientNet features",
+      "Accuracy": 0.8455743879472694,
+      "Macro-F1": 0.6992638759523654,
+      "Quadratic weighted kappa": 0.9067791353966383,
+      "Referable sensitivity": 0.9380952380952381,
+      "Referable specificity": 0.940809968847352,
+      "Test images": 531
+    },
+    {
+      "Model": "Random forest",
+      "Approach": "Tuned on training data with 3-fold stratified CV; shared EfficientNet features",
+      "Accuracy": 0.839924670433145,
+      "Macro-F1": 0.6979518500259447,
+      "Quadratic weighted kappa": 0.9002639347448215,
+      "Referable sensitivity": 0.9238095238095239,
+      "Referable specificity": 0.9376947040498442,
+      "Test images": 531
+    }
+  ]
 }
-

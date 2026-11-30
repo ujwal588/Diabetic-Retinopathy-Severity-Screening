@@ -306,8 +306,20 @@ if screen_tab.open:
                                     start=time.perf_counter()
                                     from src.pipeline import predict_image
                                     with st.spinner("The model is analyzing your image…"):out=predict_image(image,net,ck["config"],device)
-                                    st.session_state["screen_result"]={**out,"elapsed":time.perf_counter()-start,"filename":upload.name,"input_digest":hashlib.sha256(raw).hexdigest()}
-                                    progress.update(label="Analysis complete · prediction and map are ready",state="complete",expanded=False)
+                                    screen_result={**out,"elapsed":time.perf_counter()-start,"filename":upload.name,"input_digest":hashlib.sha256(raw).hexdigest()}
+                                    report_key=(screen_result["input_digest"],screen_result["grade"],tuple(screen_result["probabilities"]))
+                                    st.session_state["screen_result"]=screen_result
+                                    st.session_state["screen_report_key"]=report_key
+                                    st.session_state.pop("screen_report_pdf",None)
+                                    st.session_state.pop("screen_report_error",None)
+                                    progress.write("Preparing the downloadable report.")
+                                    try:
+                                        report_pdf=screening_report(screen_result)
+                                        st.session_state["screen_report_pdf"]=report_pdf
+                                        progress.update(label="Analysis complete · prediction, map, and report are ready",state="complete",expanded=False)
+                                    except Exception as report_exc:
+                                        st.session_state["screen_report_error"]=str(report_exc)
+                                        progress.update(label="Analysis complete · report could not be prepared",state="complete",expanded=False)
                                 except Exception as exc:
                                     progress.update(label="Analysis could not be completed",state="error",expanded=True)
                                     st.error(f"Inference failed: {exc}")
@@ -328,10 +340,8 @@ if screen_tab.open:
                         st.session_state.pop("screen_report_pdf",None)
                     if "screen_report_pdf" in st.session_state:
                         st.download_button("Download report (PDF)",data=st.session_state["screen_report_pdf"],file_name="retinascreen_screening_report.pdf",mime="application/pdf",width="stretch")
-                    elif st.button("Prepare PDF report",width="stretch",key="prepare_report"):
-                        with st.spinner("Laying out the report…"):
-                            st.session_state["screen_report_pdf"]=screening_report(result)
-                        st.rerun()
+                    elif st.session_state.get("screen_report_error"):
+                        st.warning("The prediction is ready, but the PDF could not be created: "+st.session_state["screen_report_error"])
                 left,right=st.columns([.9,1.1],gap="large")
                 with left:
                     flag="Referable · grade 2–4" if result["referable"] else "Non-referable · grade 0–1"

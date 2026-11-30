@@ -1,92 +1,200 @@
 {
-  "method": "six-candidate warm-start search",
+  "dataset": "APTOS 2019",
+  "method": "Stepwise search: six inverse-square-root weighted candidates and a 3x3 unweighted learning-rate/weight-decay grid; one continuation epoch per candidate from the same preserved checkpoint",
   "search_space": {
     "learning_rate": [
       1e-05,
       3e-05,
-      0.0001,
-      0.0003
+      0.0001
     ],
     "weight_decay": [
       1e-05,
       0.0001,
       0.001
+    ],
+    "loss_weighting": [
+      "inverse_sqrt",
+      "none"
     ]
   },
-  "selection_metric": "validation Macro-F1, with QWK then accuracy as tie-breaks",
-  "candidate_training": "each candidate started from the same baseline checkpoint and received one additional epoch on the training split",
-  "class_weighting": "inverse-square-root frequency weighted cross-entropy, held fixed",
+  "fixed": {
+    "seed": 42,
+    "split": "same stratified train/validation/test manifest",
+    "image_size": 224,
+    "batch_size": 32
+  },
+  "selection_metric": "validation Macro-F1; tie-break quadratic weighted kappa then accuracy",
   "held_out_test_used_for_selection": false,
   "selected": {
-    "candidate": "lr_3e-5",
+    "candidate": "weighted_lr0.00003_wd0.0001",
     "learning_rate": 3e-05,
     "weight_decay": 0.0001,
+    "loss_weighting": "inverse_sqrt",
     "additional_epochs": 1,
-    "validation_loss": 0.7206108806268224,
-    "validation_accuracy": 0.8264150943396227,
-    "validation_macro_f1": 0.6761601941894154,
-    "validation_qwk": 0.8836109328017838
+    "validation_accuracy": 0.8264150943,
+    "validation_macro_f1": 0.67616,
+    "validation_qwk": 0.883611
   },
   "candidates": [
     {
-      "candidate": "lr_3e-5",
+      "candidate": "weighted_lr0.00003_wd0.0001",
       "learning_rate": 3e-05,
       "weight_decay": 0.0001,
+      "loss_weighting": "inverse_sqrt",
       "additional_epochs": 1,
-      "validation_loss": 0.7206108806268224,
-      "validation_accuracy": 0.8264150943396227,
-      "validation_macro_f1": 0.6761601941894154,
-      "validation_qwk": 0.8836109328017838
+      "validation_accuracy": 0.8264150943,
+      "validation_macro_f1": 0.67616,
+      "validation_qwk": 0.883611
     },
     {
-      "candidate": "wd_1e-5",
+      "candidate": "weighted_lr0.00003_wd0.00001",
       "learning_rate": 3e-05,
       "weight_decay": 1e-05,
+      "loss_weighting": "inverse_sqrt",
       "additional_epochs": 1,
-      "validation_loss": 0.7206108806268224,
-      "validation_accuracy": 0.8264150943396227,
-      "validation_macro_f1": 0.6761601941894154,
-      "validation_qwk": 0.8836109328017838
+      "validation_accuracy": 0.8264150943,
+      "validation_macro_f1": 0.67616,
+      "validation_qwk": 0.883611
     },
     {
-      "candidate": "wd_1e-3",
+      "candidate": "weighted_lr0.00003_wd0.001",
       "learning_rate": 3e-05,
       "weight_decay": 0.001,
+      "loss_weighting": "inverse_sqrt",
       "additional_epochs": 1,
-      "validation_loss": 0.7206095262518469,
-      "validation_accuracy": 0.8264150943396227,
-      "validation_macro_f1": 0.6761601941894154,
-      "validation_qwk": 0.8836109328017838
+      "validation_accuracy": 0.8264150943,
+      "validation_macro_f1": 0.67616,
+      "validation_qwk": 0.883611
     },
     {
-      "candidate": "lr_1e-4",
+      "candidate": "weighted_lr0.0001_wd0.0001",
       "learning_rate": 0.0001,
       "weight_decay": 0.0001,
+      "loss_weighting": "inverse_sqrt",
       "additional_epochs": 1,
-      "validation_loss": 0.7689749223443697,
-      "validation_accuracy": 0.8264150943396227,
-      "validation_macro_f1": 0.667437426000835,
-      "validation_qwk": 0.8962416367274058
+      "validation_accuracy": 0.8264150943,
+      "validation_macro_f1": 0.667437,
+      "validation_qwk": 0.896242
     },
     {
-      "candidate": "lr_1e-5",
+      "candidate": "lr0.0001_wd1e-05",
+      "learning_rate": 0.0001,
+      "weight_decay": 1e-05,
+      "loss_weighting": "none",
+      "additional_epochs": 1,
+      "validation_accuracy": 0.8339622641509434,
+      "validation_macro_f1": 0.6644181865600267,
+      "validation_qwk": 0.892310470944146,
+      "validation_loss": 0.5361127812626227
+    },
+    {
+      "candidate": "lr0.0001_wd0.0001",
+      "learning_rate": 0.0001,
+      "weight_decay": 0.0001,
+      "loss_weighting": "none",
+      "additional_epochs": 1,
+      "validation_accuracy": 0.8339622641509434,
+      "validation_macro_f1": 0.6644181865600267,
+      "validation_qwk": 0.892310470944146,
+      "validation_loss": 0.5361127812626227
+    },
+    {
+      "candidate": "lr0.0001_wd0.001",
+      "learning_rate": 0.0001,
+      "weight_decay": 0.001,
+      "loss_weighting": "none",
+      "additional_epochs": 1,
+      "validation_accuracy": 0.8339622641509434,
+      "validation_macro_f1": 0.6644181865600267,
+      "validation_qwk": 0.892310470944146,
+      "validation_loss": 0.5361046056983606
+    },
+    {
+      "candidate": "lr3e-05_wd1e-05",
+      "learning_rate": 3e-05,
+      "weight_decay": 1e-05,
+      "loss_weighting": "none",
+      "additional_epochs": 1,
+      "validation_accuracy": 0.8264150943396227,
+      "validation_macro_f1": 0.6583713124856677,
+      "validation_qwk": 0.8863430465246959,
+      "validation_loss": 0.5144082385414052
+    },
+    {
+      "candidate": "lr3e-05_wd0.0001",
+      "learning_rate": 3e-05,
+      "weight_decay": 0.0001,
+      "loss_weighting": "none",
+      "additional_epochs": 1,
+      "validation_accuracy": 0.8264150943396227,
+      "validation_macro_f1": 0.6583713124856677,
+      "validation_qwk": 0.8863430465246959,
+      "validation_loss": 0.5144082385414052
+    },
+    {
+      "candidate": "lr3e-05_wd0.001",
+      "learning_rate": 3e-05,
+      "weight_decay": 0.001,
+      "loss_weighting": "none",
+      "additional_epochs": 1,
+      "validation_accuracy": 0.8264150943396227,
+      "validation_macro_f1": 0.6583713124856677,
+      "validation_qwk": 0.8863430465246959,
+      "validation_loss": 0.5144068042905825
+    },
+    {
+      "candidate": "lr1e-05_wd1e-05",
+      "learning_rate": 1e-05,
+      "weight_decay": 1e-05,
+      "loss_weighting": "none",
+      "additional_epochs": 1,
+      "validation_accuracy": 0.8245283018867925,
+      "validation_macro_f1": 0.646507136880774,
+      "validation_qwk": 0.875343002744022,
+      "validation_loss": 0.5068289432323204
+    },
+    {
+      "candidate": "lr1e-05_wd0.0001",
       "learning_rate": 1e-05,
       "weight_decay": 0.0001,
+      "loss_weighting": "none",
       "additional_epochs": 1,
-      "validation_loss": 0.7095348096681091,
-      "validation_accuracy": 0.809433962264151,
-      "validation_macro_f1": 0.6432440846852755,
-      "validation_qwk": 0.8666546859556115
+      "validation_accuracy": 0.8245283018867925,
+      "validation_macro_f1": 0.646507136880774,
+      "validation_qwk": 0.875343002744022,
+      "validation_loss": 0.5068289432323204
     },
     {
-      "candidate": "baseline",
+      "candidate": "lr1e-05_wd0.001",
+      "learning_rate": 1e-05,
+      "weight_decay": 0.001,
+      "loss_weighting": "none",
+      "additional_epochs": 1,
+      "validation_accuracy": 0.8245283018867925,
+      "validation_macro_f1": 0.646507136880774,
+      "validation_qwk": 0.875343002744022,
+      "validation_loss": 0.5068289432323204
+    },
+    {
+      "candidate": "weighted_lr0.00001_wd0.0001",
+      "learning_rate": 1e-05,
+      "weight_decay": 0.0001,
+      "loss_weighting": "inverse_sqrt",
+      "additional_epochs": 1,
+      "validation_accuracy": 0.80943,
+      "validation_macro_f1": 0.643244,
+      "validation_qwk": 0.866655
+    },
+    {
+      "candidate": "baseline_lr0.0003_wd0.0001",
       "learning_rate": 0.0003,
       "weight_decay": 0.0001,
+      "loss_weighting": "inverse_sqrt",
       "additional_epochs": 1,
-      "validation_loss": 0.7362663782430146,
-      "validation_accuracy": 0.8113207547169812,
-      "validation_macro_f1": 0.6421913739793828,
-      "validation_qwk": 0.8737944307320945
+      "validation_accuracy": 0.8113207547,
+      "validation_macro_f1": 0.642191374,
+      "validation_qwk": 0.8737944307
     }
-  ]
+  ],
+  "note": "This is stepwise, not a complete 2x3x3 factorial grid. Only listed combinations were tested."
 }

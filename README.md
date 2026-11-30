@@ -36,38 +36,40 @@ python -m src.pipeline evaluate
 streamlit run app/app.py
 ```
 
-The current selected configuration uses 224-pixel inputs, inverse-square-root weighted cross-entropy, AdamW, seed 42, learning rate `0.00003`, and weight decay `0.0001`. The checkpoint was selected with the validation-only search described below. Training writes the checkpoint locally; checkpoints are intentionally excluded from Git.
+The training configuration is in `configs/aptos.yaml`. The selected APTOS settings are 224-pixel inputs, ImageNet normalization, inverse-square-root weighted cross-entropy, AdamW with learning rate 0.00003 and weight decay 0.0001, seed 42, and early stopping by validation loss. These values came from the documented validation search described below. Pretrained weights are downloaded the first time unless `--no-pretrained` is passed. Training writes the checkpoint and history locally; checkpoints are intentionally excluded from Git.
 
 The dashboard supports one-image screening, five class scores, Grad-CAM, a downloadable PDF report, held-out metrics, and the model/data notes. Uploaded images are processed in the local app session and are not saved by the dashboard.
 
-## Hyperparameter search
-
-We used a small, compute-conscious six-candidate search rather than a full grid. Each candidate continued from the same existing EfficientNet-B0 checkpoint for one additional epoch on the training split. We varied learning rate (0.00001, 0.00003, 0.0001, 0.0003) and weight decay (0.00001, 0.0001, 0.001). The data split, seed, image size, batch size, augmentation, and inverse-square-root class weighting were held fixed. The best candidate was chosen by validation Macro-F1, with quadratic weighted kappa and accuracy as tie-breakers. The held-out test set was not used for selection.
-
-The selected values are learning rate `0.00003` and weight decay `0.0001`. Validation Macro-F1 was 0.676. The weight-decay variants tied on the reported validation metrics, so the original decay value was retained. On the final test partition, accuracy was 84.0% (446/531), compared with 83.6% before tuning; Macro-F1 was 69.0%, compared with 69.4%. This limited search provides a practical candidate, not proof of a global optimum. Candidate results are in `reports/hyperparameter_search.csv` and the repeatable procedure is `scripts/tune_hyperparameters.py`.
-
 ## Compare model approaches
 
-The Performance page includes a comparison table for the current EfficientNet-B0 image model and three alternative classifiers: logistic regression (a simple linear decision rule), an RBF support vector machine (a flexible nonlinear decision rule), and a random forest (a vote across decision trees). The alternatives use the same pooled features extracted by the tuned EfficientNet-B0 and the same fixed train/test split. This isolates the effect of the decision method; it is **not** a comparison of independently trained image architectures. The held-out test split is only used for scoring, not training or model selection.
+The Performance page includes a comparison table for the current EfficientNet-B0 image model and three alternative classifiers: logistic regression (a simple linear decision rule), an RBF support vector machine (a flexible nonlinear decision rule), and a random forest (a vote across decision trees). The alternatives use the same pooled features extracted by the trained EfficientNet-B0 and the same fixed train/test split. This isolates the effect of the decision method; it is **not** a comparison of independently trained image architectures. The held-out test split is only used for scoring, not training or model selection.
 
-After training the baseline, create or refresh the table with:
+Comparison settings are selected with a low-cost randomized search: eight parameter combinations per classifier and three-fold stratified cross-validation, using Macro-F1. The alternatives use pooled features from the selected EfficientNet-B0. Important limitation: that feature extractor was trained on the full training split before CV, so fold scores are search signals rather than independent estimates. The held-out test split is untouched by tuning and is used only for final scoring.
+
+Run the tuning and scoring script with:
 
 ```powershell
-python scripts/compare_classifiers.py
+python scripts/tune_comparison_models.py
 ```
 
-The script saves `reports/model_comparison.csv` and `reports/model_comparison.json`; the dashboard reads the CSV. Model alternatives are intentionally lightweight so the comparison can run on a CPU without repeating several full image-network training runs.
+It saves the selected settings to `reports/comparison_hyperparameter_search.json` and test scores to `reports/model_comparison.csv` and `.json`.
 
 Measured on the same 531 held-out images:
 
 | Model approach | Accuracy | Macro-F1 | Quadratic weighted kappa |
 |---|---:|---:|---:|
-| EfficientNet-B0 image model (tuned) | 84.0% | 0.690 | 0.892 |
-| Logistic regression on image features | 83.8% | 0.687 | 0.895 |
-| RBF support vector machine on image features | 84.4% | 0.696 | 0.906 |
-| Random forest on image features | 84.2% | 0.689 | 0.906 |
+| EfficientNet-B0 image model | 84.0% | 0.690 | 0.892 |
+| Logistic regression on image features | 84.4% | 0.699 | 0.906 |
+| RBF support vector machine on image features | 84.6% | 0.699 | 0.907 |
+| Random forest on image features | 84.0% | 0.698 | 0.900 |
 
-These are single-split research results. The alternative classifiers reuse features learned by the tuned model, so they should not be described as independent neural-network architectures or as a clinical benchmark.
+The alternatives reuse features learned by EfficientNet-B0. They are different classifiers on a shared image representation, not separately trained image architectures.
+
+## Hyperparameter and imbalance decisions
+
+APTOS is imbalanced: the training split contains 1,258 No DR images and 127 Severe images (about a 9.9:1 ratio). We compared ordinary cross-entropy with inverse-square-root class weighting. At the original learning rate (0.0003), unweighted loss had higher validation Macro-F1 (0.651 vs. 0.642). In the saved lower-learning-rate candidates, inverse-square-root weighting at learning rate 0.00003 reached validation Macro-F1 0.676, compared with 0.658 for the matching unweighted candidate. We selected weighting together with that learning rate based on validation Macro-F1; rare classes receive more contribution to the training loss, but weighting is not guaranteed to improve every grade or metric.
+
+The learning-rate candidates were 0.00001, 0.00003, and 0.0001; weight-decay candidates were 0.00001, 0.0001, and 0.001. Each candidate continued from the same preserved checkpoint for one epoch. The search was stepwise, not a full factorial grid across all settings. Validation Macro-F1 was the main selection measure because it weights all five grades equally; quadratic weighted kappa and accuracy were tie-breakers. The held-out test partition was not used for model selection. See `reports/hyperparameter_search.csv` and `.json` for the tested candidates and scores.
 
 ## Current held-out results
 
@@ -85,7 +87,7 @@ The results are from one stratified split of one dataset. They are not a head-to
 
 ## Explanation and limitations
 
-Grad-CAM highlights image regions that influenced the selected output. It is a post-hoc visualization, not a lesion detector or clinical rationale. Output scores are uncalibrated. The five-grade model is trained on imbalanced classes, and the referable flag is derived from the predicted grade: grades 2–4 are marked referable, while grades 0–1 are marked non-referable. A real eye concern should be assessed by an eye-care professional regardless of the demo result.
+Grad-CAM highlights image regions that influenced the selected output. It is a post-hoc visualization, not a lesion detector or clinical rationale. Output scores are uncalibrated. The five-grade model uses inverse-square-root weighted loss to address the training split imbalance, and the referable flag is derived from the predicted grade: grades 2–4 are marked referable, while grades 0–1 are marked non-referable. A real eye concern should be assessed by an eye-care professional regardless of the demo result.
 
 ## References
 

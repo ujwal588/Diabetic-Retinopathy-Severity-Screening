@@ -9,5 +9,4 @@ weight_decay: 0.0001
 validation_fraction: 0.15
 test_fraction: 0.15
 patience: 3
-
-
+loss_weighting: inverse_sqrt

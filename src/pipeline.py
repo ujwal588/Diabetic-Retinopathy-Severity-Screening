@@ -172,8 +172,9 @@ def train(args):
     net=model(not args.no_pretrained).to(device)
     counts=frames["train"].label.value_counts().reindex(range(5),fill_value=0).to_numpy()
     if (counts==0).any(): raise ValueError(f"Training split misses class: {counts.tolist()}")
+    weighting=args.loss_weighting or cfg.get("loss_weighting","inverse_sqrt")
     class_weights=None
-    if args.loss_weighting=="inverse_sqrt":
+    if weighting=="inverse_sqrt":
         class_weights=torch.tensor(np.sqrt(counts.sum()/counts),dtype=torch.float32,device=device); class_weights/=class_weights.mean()
     loss_fn=nn.CrossEntropyLoss(weight=class_weights); opt=torch.optim.AdamW(net.parameters(),lr=float(cfg["learning_rate"]),weight_decay=float(cfg["weight_decay"]))
     out=ROOT/"artifacts"/"checkpoints"; out.mkdir(parents=True,exist_ok=True); best=float("inf"); stale=0; history=[]
@@ -191,7 +192,7 @@ def train(args):
         history.append(row); print(f"epoch {epoch}: train loss {row['train_loss']:.4f}; val loss {row['validation_loss']:.4f}; val acc {row['validation_accuracy']:.3f}")
         if row["validation_loss"]<best:
             best=row["validation_loss"]; stale=0
-            torch.save({"model_state":net.state_dict(),"config":cfg,"seed":seed,"loss_weighting":args.loss_weighting,"best_validation_loss":best},out/args.checkpoint_name)
+            torch.save({"model_state":net.state_dict(),"config":cfg,"seed":seed,"loss_weighting":weighting,"best_validation_loss":best},out/args.checkpoint_name)
         else:
             stale+=1
             if stale>=int(cfg["patience"]): print("Early stopping."); break
@@ -276,8 +277,8 @@ def predict(image_path,checkpoint=None):
 
 def main():
     ap=argparse.ArgumentParser(); sub=ap.add_subparsers(dest="cmd",required=True)
-    t=sub.add_parser("train"); t.add_argument("--config",default=str(ROOT/"configs"/"baseline.yaml")); t.add_argument("--no-pretrained",action="store_true")
-    t.add_argument("--loss-weighting",choices=("inverse_sqrt","none"),default="inverse_sqrt")
+    t=sub.add_parser("train"); t.add_argument("--config",default=str(ROOT/"configs"/"aptos.yaml")); t.add_argument("--no-pretrained",action="store_true")
+    t.add_argument("--loss-weighting",choices=("inverse_sqrt","none"),default=None,help="override the selected config's loss_weighting setting")
     t.add_argument("--checkpoint-name",default="best_model.pt")
     e=sub.add_parser("evaluate"); e.add_argument("--checkpoint"); e.add_argument("--split",choices=("validation","test"),default="test")
     p=sub.add_parser("predict"); p.add_argument("--image",required=True); p.add_argument("--checkpoint")
@@ -287,4 +288,3 @@ def main():
     else: predict(a.image,a.checkpoint)
 
 if __name__=="__main__": main()
-

@@ -1,9 +1,9 @@
-"""Post-training accuracy/demo runner for the official IDRiD test set."""
+"""Evaluate the configured checkpoint or predict on a fundus image."""
 import argparse
 from src.pipeline import evaluate, predict
 def main():
     p=argparse.ArgumentParser(description="Test trained DR model")
-    p.add_argument("--accuracy",action="store_true",help="evaluate labeled official test set")
+    p.add_argument("--accuracy",action="store_true",help="evaluate the checkpoint's configured test partition")
     p.add_argument("--validation",action="store_true",help="score a checkpoint on the validation partition only")
     p.add_argument("--image",help="optional fundus image for prediction and Grad-CAM")
     p.add_argument("--checkpoint")
