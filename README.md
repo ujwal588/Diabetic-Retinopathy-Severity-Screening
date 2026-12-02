@@ -6,7 +6,16 @@ An academic research prototype for five-grade diabetic retinopathy (DR) classifi
 
 ## Dataset and split
 
-The current trained checkpoint and reported evaluation use the **APTOS 2019 Blindness Detection** labeled training set. Letterbox preprocessing is available as a separate training option: it preserves each image’s proportions, fits the full image inside a 224 × 224 square, and pads unused space with black. The original stretch-trained checkpoint remains the default until a letterbox checkpoint is trained and evaluated. I tested a real-data letterbox adaptation by keeping EfficientNet’s image features fixed and selecting a weighted logistic-regression output layer on validation Macro-F1 (QWK and accuracy break ties). On the 530-image validation split, this version scored 81.7% accuracy, 0.662 Macro-F1, and 0.866 QWK; the current model scored 83.4%, 0.664, and 0.892. Because QWK and accuracy fell, the letterbox checkpoint is experimental and is not the default. Recreate it with `python -m scripts.adapt_letterbox_head --data-dir "data/aptos"`; the saved checkpoint and detailed candidate results are local artifacts under `artifacts/checkpoints/` and `reports/letterbox_head_adaptation.json`. The local source data contains 3,662 labeled images. Exact byte-for-byte duplicates are excluded before splitting, leaving 3,534 unique images: 2,473 training, 530 validation, and 531 held-out test images. The split is stratified by grade with seed 42. The official APTOS test set has no labels, so the 531-image partition here is a held-out split of the labeled training data, not the competition's official test set.
+The current model and evaluation use the **APTOS 2019 Blindness Detection** labeled training set. I trained a second EfficientNet-B0 from ImageNet initialization using letterboxed images: each full image is fit inside a 224 × 224 square without cropping or changing its proportions, with black padding around it. The same seed, split, class weighting, optimizer settings, and early stopping were used as the stretch-resized baseline. No synthetic images were used.
+
+| APTOS split | Preprocessing | Accuracy | Macro-F1 | QWK |
+|---|---|---:|---:|---:|
+| Validation (n=530) | Stretch | 83.4% | 0.664 | 0.892 |
+| Validation (n=530) | Letterbox | 80.6% | 0.636 | 0.868 |
+| Test (n=531) | Stretch | 84.0% | 0.690 | 0.892 |
+| Test (n=531) | Letterbox | 82.9% | 0.681 | 0.878 |
+
+Letterboxing kept all retinal content in frame and avoided geometric stretching, while the test scores were modestly lower (1.1 percentage points in accuracy, 0.009 in Macro-F1, and 0.014 in QWK). The test figures are descriptive because this fixed split appeared in earlier project reports; validation was used for checkpoint selection. The original model remains the app default until we decide whether the image-shape benefit is worth the small measured score reduction. Full details are in `reports/letterbox_full_comparison.json`; the separately saved checkpoint is `artifacts/checkpoints/best_model_letterbox_full.pt` (local model files are not committed).
 
 Download the labeled APTOS training files under `data/aptos/` so the layout is:
 
