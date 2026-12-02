@@ -1,6 +1,6 @@
 # RetinaScreen: Diabetic Retinopathy Severity Screening
 
-**[Open the live website](https://ujwal588.github.io/Diabetic-Retinopathy-Severity-Screening/)** · [GitHub repository](https://github.com/ujwal588/Diabetic-Retinopathy-Severity-Screening)
+**[Open the live website](https://ujwal588.github.io/Diabetic-Retinopathy-Severity-Screening/)** · [GitHub repository](https://github.com/ujwal588/Diabetic-Retinopathy-Severity-Screening) · [Research paper (PDF)](reports/RetinaScreen_APTOS_IEEE_Research_Report_Final.pdf)
 
 An academic research prototype for five-grade diabetic retinopathy (DR) classification from retinal fundus photographs. It uses an ImageNet-initialized EfficientNet-B0 classifier, a referable-DR rule, and Grad-CAM visual attribution. It is not clinically validated and must not be used to make medical decisions.
 
@@ -44,28 +44,35 @@ The dashboard supports one-image screening, five class scores, Grad-CAM, a downl
 
 ## Compare model approaches
 
-The Performance page includes a comparison table for the current EfficientNet-B0 image model and three alternative classifiers: logistic regression (a simple linear decision rule), an RBF support vector machine (a flexible nonlinear decision rule), and a random forest (a vote across decision trees). The alternatives use the same pooled features extracted by the trained EfficientNet-B0 and the same fixed train/test split. This isolates the effect of the decision method; it is **not** a comparison of independently trained image architectures. The held-out test split is only used for scoring, not training or model selection.
+The Performance page compares EfficientNet-B0 with logistic regression, an RBF support vector machine (SVM), a random forest, and a cumulative ordinal logistic head. All four alternative heads use pooled features from the same EfficientNet checkpoint; they are not independently trained image architectures. The ordinal head adds ordered thresholds for grades 0–4.
 
-Comparison settings are selected with a low-cost randomized search: eight parameter combinations per classifier and three-fold stratified cross-validation, using Macro-F1. The alternatives use pooled features from the selected EfficientNet-B0. Important limitation: that feature extractor was trained on the full training split before CV, so fold scores are search signals rather than independent estimates. The held-out test split is untouched by tuning and is used only for final scoring.
+The previous comparison used cross-validation after extracting features with a backbone trained on the entire training split. That allowed fold-validation information to influence the shared representation. The replacement procedure extracts features from a backbone trained on the APTOS training partition, chooses each classifier’s parameters from a fixed grid using the existing validation partition, then refits the selected head on train plus validation features. The test data are not used for these parameter choices. The fixed test split has appeared in earlier project reports, so the refreshed test scores are descriptive rather than a new untouched benchmark.
 
-Run the tuning and scoring script with:
+Validation grids were deliberately small and deterministic:
 
-```powershell
-python scripts/tune_comparison_models.py
-```
+- Logistic regression: <code>C = [0.03, 0.1, 0.3, 1.0]</code>; selected <code>C = 0.1</code>.
+- RBF SVM: <code>C = [0.5, 1, 2, 4]</code>, <code>gamma = [0.0003, 0.001, 0.003]</code>; selected <code>C = 4</code>, <code>gamma = 0.001</code>.
+- Random forest: <code>n_estimators = [200, 400]</code>, <code>min_samples_leaf = [2, 4, 8]</code>, <code>max_features = sqrt</code>; selected 400 trees and leaf size 4.
+- Ordinal head: L2 strengths <code>[0.001, 0.01, 0.1, 1.0]</code>; selected <code>0.1</code> by validation Macro-F1, with QWK and accuracy tie-breaks.
 
-It saves the selected settings to `reports/comparison_hyperparameter_search.json` and test scores to `reports/model_comparison.csv` and `.json`.
+Reproduce the experiments:
 
-Measured on the same 531 held-out images:
+<pre><code>python scripts/tune_comparison_models.py
+python scripts/evaluate_ordinal_head.py</code></pre>
+
+They save the selected parameters, validation scores, predictions, and comparison results under reports/.
+
+Measured on the same 531-image APTOS test partition:
 
 | Model approach | Accuracy | Macro-F1 | Quadratic weighted kappa | Referable sensitivity | Referable specificity |
 |---|---:|---:|---:|---:|---:|
 | EfficientNet-B0 image model | 84.0% | 0.690 | 0.892 | 91.4% | 94.4% |
-| Logistic regression on shared image features | 84.4% | 0.699 | 0.906 | 93.3% | 93.8% |
-| RBF support vector machine on shared image features | 84.6% | 0.699 | 0.907 | 93.8% | 94.1% |
-| Random forest on shared image features | 84.0% | 0.698 | 0.900 | 92.4% | 93.8% |
+| Logistic regression on shared image features | 82.7% | 0.668 | 0.891 | 91.9% | 93.8% |
+| RBF SVM on shared image features | 84.0% | 0.680 | 0.907 | 93.8% | 93.5% |
+| Random forest on shared image features | 84.2% | 0.704 | 0.907 | 92.9% | 93.5% |
+| Cumulative ordinal head on shared image features | 82.5% | 0.677 | 0.913 | 92.4% | 93.8% |
 
-The alternatives reuse features learned by EfficientNet-B0. They are different classifiers on a shared image representation, not separately trained image architectures.
+The random forest has the highest descriptive test Macro-F1 in this comparison, while the ordinal head has the highest QWK. EfficientNet remains the upload model because it directly classifies images and supports the current Grad-CAM explanation. The ordinal result is a feature-head experiment, not a separately ordinally trained CNN; it was not promoted because its validation Macro-F1 was below the baseline.
 
 ## Hyperparameter and imbalance decisions
 
@@ -75,9 +82,9 @@ The learning-rate candidates were 0.00001, 0.00003, and 0.0001; weight-decay can
 
 ## Live website and charts
 
-The [GitHub Pages website](https://ujwal588.github.io/Diabetic-Retinopathy-Severity-Screening/) now visualizes the four-model comparison, validation Macro-F1 candidates behind the selected loss setting, training-set class imbalance, and per-grade recall. It also shows bootstrap uncertainty intervals. The page itself is static, but its image-screening panel can call a loopback-only service that runs the trained model on your computer; GitHub Pages never receives the image or runs the model.
+The [GitHub Pages website](https://ujwal588.github.io/Diabetic-Retinopathy-Severity-Screening/) now visualizes the five-approach comparison, validation Macro-F1 candidates, training-set class imbalance, per-grade recall, and a reliability diagram for temperature scaling. It also shows bootstrap uncertainty intervals. The page itself is static, but its image-screening panel can call a loopback-only service that runs the trained model on your computer; GitHub Pages never receives the image or runs the model.
 
-The website's comparison chart and table are populated from the committed model-comparison report. The Pages workflow syncs the saved report files during deployment, so publishing updated evaluation results refreshes the charts.
+The website comparison and calibration chart use saved report files under web/; the Pages workflow syncs them from reports/ during deployment.
 
 ## Use the GitHub Pages upload with local inference
 
@@ -92,6 +99,12 @@ Then open the live site, choose **Connect local model**, allow loopback access i
 The connector binds only to `127.0.0.1` (this computer), checks the uploaded image, and processes it in memory without writing it to disk. It requires the trained checkpoint at `artifacts/checkpoints/best_model.pt`. If the checkpoint is missing, train the model using the command above in the Train section. Use Python 3.10–3.12 and the installed PyTorch/torchvision setup described in Setup.
 
 Chrome and Edge may ask for Loopback network permission because the public HTTPS site is connecting to a local service. The site requests this only after you click **Connect local model**. If access was denied earlier, open the site controls beside the address, set **Loopback network** to **Allow**, reload the page, and connect again. Older browsers without this permission prompt may block the connection; the local Streamlit dashboard remains available with `streamlit run app/app.py`.
+## Probability calibration
+
+The project now applies one-parameter temperature scaling to the five image scores. The positive temperature was chosen by minimizing negative log-likelihood on APTOS validation predictions (T = 1.528). On the fixed APTOS test partition, NLL changed from 0.462 to 0.431, multiclass Brier score from 0.235 to 0.228, and 10-bin expected calibration error from 0.051 to 0.023. Accuracy and grade predictions are unchanged because dividing logits by a positive scalar preserves their order.
+
+This calibration is retrospective: the validation partition had already been used for early stopping and training-setting selection. The fixed test partition also appeared in earlier reports. These numbers demonstrate the method and its measured effect in this project; they are not independent calibration evidence or clinical certainty. Reproduce with <code>python scripts/calibrate_scores.py</code>. The report and reliability bins are saved under reports/.
+
 ## Current held-out results
 
 The saved APTOS held-out partition has 531 images. Its measured results are:
@@ -104,14 +117,16 @@ The saved APTOS held-out partition has 531 images. Its measured results are:
 | Referable sensitivity (grades 2–4) | 91.4% | 87.6–94.8% |
 | Referable specificity (grades 0–1) | 94.4% | 92.2–96.6% |
 
-The results are from one stratified split of one dataset. They are not a head-to-head comparison with published systems, do not establish performance on other cameras or populations, and do not indicate clinical reliability. Per-grade metrics and confusion matrix are generated by evaluation. Bootstrap intervals quantify sampling uncertainty for this split only.
+The results are from one stratified split of one dataset, and this fixed test partition was reported in prior project iterations. They are not a head-to-head comparison with published systems, do not establish performance on other cameras or populations, and do not indicate clinical reliability. Per-grade metrics and confusion matrix are generated by evaluation. Bootstrap intervals quantify sampling uncertainty for this split only.
 
 ## Explanation and limitations
 
-Grad-CAM highlights image regions that influenced the selected output. It is a post-hoc visualization, not a lesion detector or clinical rationale. Output scores are uncalibrated. The five-grade model uses inverse-square-root weighted loss to address the training split imbalance, and the referable flag is derived from the predicted grade: grades 2–4 are marked referable, while grades 0–1 are marked non-referable. A real eye concern should be assessed by an eye-care professional regardless of the demo result.
+Grad-CAM highlights image regions that influenced the selected output. It is a post-hoc visualization, not a lesion detector or clinical rationale. Output scores use post-hoc temperature scaling fitted on the existing validation partition; that partition had also informed earlier model choices, so the calibration is retrospective. An independent external test is not claimed: the IDRiD official test set was used in earlier project scoring and comparisons. The five-grade model uses inverse-square-root weighted loss to address the training split imbalance, and the referable flag is derived from the predicted grade: grades 2–4 are marked referable, while grades 0–1 are marked non-referable. A real eye concern should be assessed by an eye-care professional regardless of the demo result.
 
 ## References
 
 - APTOS 2019 Blindness Detection dataset: [Kaggle competition page](https://www.kaggle.com/competitions/aptos2019-blindness-detection).
 - M. Tan and Q. V. Le, “EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks,” *Proc. ICML*, 2019, [arXiv:1905.11946](https://arxiv.org/abs/1905.11946).
 - R. R. Selvaraju et al., “Grad-CAM: Visual Explanations from Deep Networks via Gradient-Based Localization,” *Proc. ICCV*, 2017, [arXiv:1610.02391](https://arxiv.org/abs/1610.02391).
+- W. Cao, V. Mirjalili, and S. Raschka, “Rank consistent ordinal regression for neural networks with application to age estimation,” *Pattern Recognition Letters*, vol. 140, pp. 325–331, 2020, [arXiv:1901.07884](https://arxiv.org/abs/1901.07884).
+- C. Guo, G. Pleiss, Y. Sun, and K. Q. Weinberger, “On Calibration of Modern Neural Networks,” *Proc. ICML*, PMLR, vol. 70, pp. 1321–1330, 2017, [PMLR](https://proceedings.mlr.press/v70/guo17a.html).

@@ -1,6 +1,7 @@
 """IDRiD EfficientNet-B0 training, held-out evaluation, inference, and Grad-CAM."""
 import argparse, hashlib, json, random
 from pathlib import Path
+from functools import lru_cache
 import numpy as np
 import pandas as pd
 from PIL import Image
@@ -237,12 +238,25 @@ def evaluate(checkpoint=None, split="test"):
     fig.tight_layout(); fig.savefig(out/f"{prefix}_confusion_matrix.png",dpi=160); plt.close(fig)
     print(json.dumps(result,indent=2)); return result
 
+@lru_cache(maxsize=1)
+def calibration_temperature():
+    """Read the fitted APTOS temperature; fall back to raw scores if absent."""
+    path=ROOT/"reports"/"calibration_metrics.json"
+    try:
+        value=float(json.loads(path.read_text(encoding="utf-8"))["temperature"])
+        return value if np.isfinite(value) and value>0 else 1.0
+    except (OSError, ValueError, KeyError, TypeError):
+        return 1.0
+
 def predict_image(image,net,cfg,device):
     """Run local inference and Grad-CAM without persisting an uploaded image."""
     image=image.convert("RGB")
     x=transform(int(cfg["image_size"]),False)(image).unsqueeze(0).to(device)
+    temperature=calibration_temperature() if cfg.get("dataset")=="aptos" else 1.0
     with torch.inference_mode():
-        probs=net(x).softmax(1)[0].cpu().tolist()
+        logits=net(x)
+        raw_probs=logits.softmax(1)[0].cpu().tolist()
+        probs=(logits/temperature).softmax(1)[0].cpu().tolist()
     grade=int(np.argmax(probs)); activations=[]; gradients=[]; layer=net.features[-1]
     handle_a=layer.register_forward_hook(lambda m,i,o:activations.append(o))
     handle_g=layer.register_full_backward_hook(lambda m,gi,go:gradients.append(go[0]))
@@ -259,7 +273,7 @@ def predict_image(image,net,cfg,device):
     display_image=image.resize((map_size[1],map_size[0]),Image.Resampling.LANCZOS) if scale<1 else image
     base=np.asarray(display_image).astype(np.float32); heat=np.zeros_like(base); heat[:,:,0]=cam*255
     overlay=(.58*base+.42*heat).clip(0,255).astype("uint8")
-    return {"grade":grade,"class_name":CLASSES[grade],"probabilities":probs,"referable":grade>=2,"gradcam":Image.fromarray(overlay)}
+    return {"grade":grade,"class_name":CLASSES[grade],"probabilities":probs,"raw_probabilities":raw_probs,"calibration_temperature":temperature,"referable":grade>=2,"gradcam":Image.fromarray(overlay)}
 
 def predict(image_path,checkpoint=None):
     path=Path(checkpoint or ROOT/"artifacts"/"checkpoints"/"best_model.pt")

@@ -131,6 +131,8 @@ class Handler(BaseHTTPRequestHandler):
                 "grade": result["grade"],
                 "class_name": result["class_name"],
                 "probabilities": result["probabilities"],
+                "raw_probabilities": result["raw_probabilities"],
+                "calibration_temperature": result["calibration_temperature"],
                 "referable": result["referable"],
                 "elapsed_seconds": round(time.perf_counter() - started, 2),
                 "gradcam_data_url": "data:image/png;base64," + encoded,

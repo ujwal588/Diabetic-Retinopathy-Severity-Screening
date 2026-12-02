@@ -114,7 +114,7 @@ def draw_probability_axes(ax,probabilities,scale=1.0,show_title=True):
     bars=ax.bar(indices,probabilities,color=["#a6d834" if i==grade else "#d8ddcb" for i in indices],width=.62)
     ax.set_xticks(indices,short_labels);ax.set_ylim(0,1.15);ax.set_yticks([0,.25,.5,.75,1.0],["0%","25%","50%","75%","100%"])
     if show_title:ax.set_title("Five-class model scores",loc="left",fontsize=13*scale,fontweight="bold",color="#30342c",pad=10*scale)
-    ax.set_ylabel("Uncalibrated score",fontsize=10*scale,color="#55594f");ax.tick_params(axis="x",labelsize=9*scale,colors="#30342c",pad=5);ax.tick_params(axis="y",labelsize=9*scale,colors="#666a60")
+    ax.set_ylabel("Temperature-scaled score",fontsize=10*scale,color="#55594f");ax.tick_params(axis="x",labelsize=9*scale,colors="#30342c",pad=5);ax.tick_params(axis="y",labelsize=9*scale,colors="#666a60")
     ax.grid(axis="y",color="#e8ebdf",linewidth=.8);ax.set_axisbelow(True);ax.spines[["top","right"]].set_visible(False)
     for bar,value in zip(bars,probabilities):ax.text(bar.get_x()+bar.get_width()/2,min(value+.025,1.08),f"{value:.1%}",va="bottom",ha="center",fontsize=9*scale,color="#45493f")
 def probability_plot(probabilities):
@@ -206,7 +206,7 @@ def screening_report(result):
     # Fixed-scale chart in its own lightly tinted section.
     panel(.075,.363,.85,.252,"#ffffff",edge="#e6ebdf")
     fig.text(.095,.595,"MODEL SCORES",fontsize=8.5,color="#718d2b",weight="bold",va="top")
-    fig.text(.095,.572,"Uncalibrated scores across the five classes",fontsize=9,color=muted,va="top")
+    fig.text(.095,.572,f"Temperature-scaled scores (T={result.get('calibration_temperature',1.0):.3f})",fontsize=9,color=muted,va="top")
     probability_ax=fig.add_axes([.13,.386,.75,.164]);draw_probability_axes(probability_ax,result["probabilities"],scale=.9,show_title=False)
     probability_ax.set_ylabel("");probability_ax.tick_params(axis="x",labelsize=8,pad=3);probability_ax.tick_params(axis="y",labelsize=8,pad=2)
     # Separate image explanation and human follow-up panels.
@@ -245,11 +245,12 @@ def cached_model(path,modified):
 
 metrics=load_json(REPORTS/"test_metrics.json")
 bootstrap=load_json(REPORTS/"test_bootstrap_ci.json")
+calibration=load_json(REPORTS/"calibration_metrics.json")
 history=load_json(REPORTS/"training_history.json")
 ready=CHECKPOINT.is_file()
 
 dataset_label=(metrics or {}).get("dataset","APTOS 2019")
-st.markdown(f"""<div class="hero"><div><div class="eyebrow">RetinaScreen &nbsp;·&nbsp; {dataset_label} &nbsp;·&nbsp; RESEARCH DEMO</div><h1>Diabetic Retinopathy Severity Screening</h1><p>Explore five-grade retinal image results, model performance, and visual explanations in one place.</p></div></div><div class="note"><b>Research prototype · Not for clinical diagnosis.</b> Scores are uncalibrated and intended for academic evaluation only.</div>""",unsafe_allow_html=True)
+st.markdown(f"""<div class="hero"><div><div class="eyebrow">RetinaScreen &nbsp;·&nbsp; {dataset_label} &nbsp;·&nbsp; RESEARCH DEMO</div><h1>Diabetic Retinopathy Severity Screening</h1><p>Explore five-grade retinal image results, model performance, and visual explanations in one place.</p></div></div><div class="note"><b>Research prototype · Not for clinical diagnosis.</b> Class scores use post-hoc temperature scaling; this does not make them clinical certainty.</div>""",unsafe_allow_html=True)
 overview_tab, screen_tab, performance_tab, about_tab = st.tabs(["Overview", "Screen an image", "Performance", "About"], on_change="rerun", key="section_tabs")
 
 if overview_tab.open:
@@ -332,7 +333,7 @@ if screen_tab.open:
                 with details:
                     with st.container(border=True):
                         st.markdown('<div class="eyebrow">What happens next</div>',unsafe_allow_html=True)
-                        st.markdown('<br><span class="step-dot">1</span><b>Classify</b><p class="small-note">The model estimates probabilities across five DR severity grades.</p><span class="step-dot">2</span><b>Summarize</b><p class="small-note">A simple grade 2–4 rule marks the prediction as referable for this demo.</p><span class="step-dot">3</span><b>Visualize</b><p class="small-note">Grad-CAM highlights image regions with greater influence on its selected class.</p><hr><span class="small-note">A sensitivity view is a model explanation, not evidence of a lesion. Results are uncalibrated and educational.</span>',unsafe_allow_html=True)
+                        st.markdown('<br><span class="step-dot">1</span><b>Classify</b><p class="small-note">The model estimates probabilities across five DR severity grades.</p><span class="step-dot">2</span><b>Summarize</b><p class="small-note">A simple grade 2–4 rule marks the prediction as referable for this demo.</p><span class="step-dot">3</span><b>Visualize</b><p class="small-note">Grad-CAM highlights image regions with greater influence on its selected class.</p><hr><span class="small-note">A sensitivity view is a model explanation, not evidence of a lesion. Scores are temperature-scaled on the existing validation partition; this does not make them clinical certainty.</span>',unsafe_allow_html=True)
             elif not upload:
                 st.markdown('<div class="upload-card"><div class="eyebrow">A simple three-step study</div><br><span class="step-dot">1</span>Choose a JPEG or PNG&nbsp;&nbsp; <span class="step-dot">2</span>Run the local model&nbsp;&nbsp; <span class="step-dot">3</span>Explore the prediction and map<br><br><span class="small-note">For best results, use a centered, well-lit fundus image at least 224 pixels on each side.</span></div>',unsafe_allow_html=True)
             result=st.session_state.get("screen_result")
@@ -352,10 +353,10 @@ if screen_tab.open:
                 with left:
                     flag="Referable · grade 2–4" if result["referable"] else "Non-referable · grade 0–1"
                     pill_cls="pill pill-ref" if result["referable"] else "pill"
-                    st.markdown(f'<div class="card"><div class="muted">Predicted severity</div><div class="grade">Grade {result["grade"]} · {result["class_name"]}</div><p><span class="{pill_cls}">{flag}</span></p><span class="muted">Processed in {result["elapsed"]:.2f} s · uncalibrated probabilities</span></div>',unsafe_allow_html=True)
+                    st.markdown(f'<div class="card"><div class="muted">Predicted severity</div><div class="grade">Grade {result["grade"]} · {result["class_name"]}</div><p><span class="{pill_cls}">{flag}</span></p><span class="muted">Processed in {result["elapsed"]:.2f} s · validation-fitted temperature scaling (T={result["calibration_temperature"]:.3f})</span></div>',unsafe_allow_html=True)
                     ranked=sorted(enumerate(result["probabilities"]),key=lambda pair:pair[1],reverse=True)
                     first,second=ranked[:2]
-                    st.markdown(f'<div class="why-card"><div class="eyebrow">Why this grade?</div><br>The classifier selected <b>{CLASSES[first[0]]}</b> because it had the highest model score ({pct(first[1])}). The next closest class was <b>{CLASSES[second[0]]}</b> ({pct(second[1])}). The referral badge follows the project rule: grades 2–4 are marked referable.<br><br><span class="muted">These scores are not calibrated certainty. The image map shows influential regions, not a list of detected lesions.</span></div>',unsafe_allow_html=True)
+                    st.markdown(f'<div class="why-card"><div class="eyebrow">Why this grade?</div><br>The classifier selected <b>{CLASSES[first[0]]}</b> because it had the highest model score ({pct(first[1])}). The next closest class was <b>{CLASSES[second[0]]}</b> ({pct(second[1])}). The referral badge follows the project rule: grades 2–4 are marked referable.<br><br><span class="muted">Scores are scaled using one temperature fit on the existing APTOS validation partition; they are not clinical certainty. The image map shows influential regions, not a list of detected lesions.</span></div>',unsafe_allow_html=True)
                     st.markdown("#### Class probabilities")
                     st.html(probability_svg(result["probabilities"]))
                     st.markdown(f'<div class="guidance-card"><b>Professional follow-up context</b><br>{follow_up_note(int(result["grade"]))}</div>',unsafe_allow_html=True)
@@ -392,6 +393,17 @@ if performance_tab.open:
                     q=bootstrap["metrics"][key];items.append({"Metric":label,"Estimate":q["estimate"],"Lower 95%":q["lower_95"],"Upper 95%":q["upper_95"]})
                 st.dataframe(pd.DataFrame(items).set_index("Metric").style.format("{:.3f}"),width="stretch")
         else:st.info("Run python demo.py --accuracy after training to generate metrics.")
+        if calibration:
+            st.divider();st.markdown("#### Confidence calibration")
+            before=calibration["test"]["uncalibrated"];after=calibration["test"]["temperature_scaled"]
+            st.caption(f"One temperature (T={calibration['temperature']:.3f}) was fitted by minimizing validation negative log-likelihood. Temperature scaling changes confidence scores, not the predicted grade.")
+            c1,c2,c3=st.columns(3)
+            c1.metric("Test NLL",f"{before['negative_log_likelihood']:.3f}",delta=f"{after['negative_log_likelihood']-before['negative_log_likelihood']:+.3f} after scaling",delta_color="inverse")
+            c2.metric("Test Brier score",f"{before['multiclass_brier_score']:.3f}",delta=f"{after['multiclass_brier_score']-before['multiclass_brier_score']:+.3f} after scaling",delta_color="inverse")
+            c3.metric("Test ECE · 10 bins",f"{before['expected_calibration_error_10_bins']:.3f}",delta=f"{after['expected_calibration_error_10_bins']-before['expected_calibration_error_10_bins']:+.3f} after scaling",delta_color="inverse")
+            reliability=REPORTS/"calibration_reliability.png"
+            if reliability.is_file():st.image(str(reliability),caption="Descriptive reliability diagram on the fixed APTOS test split.",width=420)
+            st.caption("Calibration used the existing validation partition, which had already informed early stopping and training-setting selection; these are retrospective project results, not independent calibration evidence.")
         comparison=REPORTS/"model_comparison.csv"
         st.divider();st.markdown("#### Model comparison")
         if comparison.is_file():
@@ -407,7 +419,7 @@ if performance_tab.open:
 - **RBF support vector machine:** a more flexible nonlinear rule on those features.
 - **Random forest:** combines many decision trees to make a prediction.
 
-The three alternatives reuse the EfficientNet image features, so this compares decision methods rather than independently trained image architectures. All alternatives were trained on training images only; the held-out images are only used for scoring.""")
+The three alternatives reuse EfficientNet features. Their settings were selected on validation and refit on train+validation features; the test set was not used for selection. The fixed test set has appeared in earlier reports, so these refreshed scores are descriptive.""")
         else:
             st.info("Run `python scripts/compare_classifiers.py` to train the alternatives and create the comparison table.")
         ablation=REPORTS/"loss_weighting_ablation.csv"
@@ -432,7 +444,7 @@ if about_tab.open:
         with right:
             with st.container(border=True):
                 st.markdown("#### Data and care")
-                st.markdown("**Dataset** · APTOS 2019 Blindness Detection (3,662 labeled fundus images; 3,534 unique after exact-duplicate removal, split 70/15/15).  \n**Source** · Aravind Eye Hospital / Kaggle APTOS 2019.  \n**Privacy** · Uploaded image bytes are used for local inference and are not saved by this UI.  \n**Limit** · Single-dataset split, uncalibrated scores, no external validation.")
-        st.warning("Academic demonstration only. Uncalibrated scores and class imbalance limitations. Not clinically validated; do not use for care.")
+                st.markdown("**Dataset** · APTOS 2019 Blindness Detection (3,662 labeled fundus images; 3,534 unique after exact-duplicate removal, split 70/15/15).  \n**Source** · Aravind Eye Hospital / Kaggle APTOS 2019.  \n**Privacy** · Uploaded image bytes are used for local inference and are not saved by this UI.  \n**Limit** · Single APTOS dataset for current model selection; IDRiD test data were used in earlier project comparisons, so no independent external validation is claimed. Scores use post-hoc validation temperature scaling.")
+        st.warning("Academic demonstration only. Validation-fitted temperature scaling does not establish clinical reliability. Class imbalance and single-dataset limits remain; do not use for care.")
         st.markdown("#### References")
         st.markdown("- [APTOS 2019 Blindness Detection on Kaggle](https://www.kaggle.com/c/aptos2019-blindness-detection)  \n- [EfficientNet: Rethinking Model Scaling (Tan & Le, 2019)](https://arxiv.org/abs/1905.11946)  \n- [Grad-CAM: Visual Explanations from Deep Networks (Selvaraju et al., 2017)](https://arxiv.org/abs/1610.02391)")

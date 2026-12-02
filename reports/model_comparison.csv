@@ -1,5 +1,6 @@
 Model,Approach,Accuracy,Macro-F1,Quadratic weighted kappa,Referable sensitivity,Referable specificity,Test images
 EfficientNet-B0,Fine-tuned end-to-end image model,0.839925,0.690113,0.892207,0.914286,0.943925,531
-Logistic regression,Tuned on training data with 3-fold stratified CV; shared EfficientNet features,0.843691,0.698862,0.905789,0.933333,0.937695,531
-RBF support vector machine,Tuned on training data with 3-fold stratified CV; shared EfficientNet features,0.845574,0.699264,0.906779,0.938095,0.940810,531
-Random forest,Tuned on training data with 3-fold stratified CV; shared EfficientNet features,0.839925,0.697952,0.900264,0.923810,0.937695,531
+Logistic regression,Validation-grid selected; refit on train + validation EfficientNet features,0.826742,0.668089,0.891250,0.919048,0.937695,531
+RBF support vector machine,Validation-grid selected; refit on train + validation EfficientNet features,0.839925,0.680400,0.907125,0.938095,0.934579,531
+Random forest,Validation-grid selected; refit on train + validation EfficientNet features,0.841808,0.704232,0.906752,0.928571,0.934579,531
+Ordinal logistic head,Validation-selected cumulative ordinal logistic head on shared EfficientNet features,0.824859,0.677229,0.912776,0.923810,0.937695,531

@@ -1,0 +1,386 @@
+{
+  "dataset": "APTOS 2019",
+  "method": "Scalar temperature scaling; T fitted by minimizing validation negative log-likelihood in log-temperature space.",
+  "temperature": 1.5276019726081438,
+  "temperature_fit": {
+    "optimizer": "bounded one-dimensional scalar minimization",
+    "objective": "validation multiclass negative log-likelihood",
+    "test_used": false
+  },
+  "reliability_bins": {
+    "method": "10 equal-width confidence bins"
+  },
+  "partition_history": {
+    "calibration_partition": "APTOS validation (n=530); this partition was previously used for early stopping and training-setting selection, so this is retrospective calibration.",
+    "evaluation_partition": "APTOS fixed test (n=531); this partition was reported in prior project iterations, so it is not a new confirmatory estimate."
+  },
+  "validation": {
+    "uncalibrated": {
+      "n": 530,
+      "accuracy": 0.8264150943396227,
+      "macro_f1": 0.6761601941894154,
+      "quadratic_weighted_kappa": 0.8836109328017838,
+      "negative_log_likelihood": 0.5079749786902182,
+      "multiclass_brier_score": 0.26232036938909425,
+      "expected_calibration_error_10_bins": 0.07071075587317617,
+      "reliability_bins": [
+        {
+          "bin": 1,
+          "lower": 0.0,
+          "upper": 0.1,
+          "count": 0,
+          "mean_confidence": null,
+          "accuracy": null
+        },
+        {
+          "bin": 2,
+          "lower": 0.1,
+          "upper": 0.2,
+          "count": 0,
+          "mean_confidence": null,
+          "accuracy": null
+        },
+        {
+          "bin": 3,
+          "lower": 0.2,
+          "upper": 0.30000000000000004,
+          "count": 0,
+          "mean_confidence": null,
+          "accuracy": null
+        },
+        {
+          "bin": 4,
+          "lower": 0.30000000000000004,
+          "upper": 0.4,
+          "count": 7,
+          "mean_confidence": 0.3465693796664371,
+          "accuracy": 0.42857142857142855
+        },
+        {
+          "bin": 5,
+          "lower": 0.4,
+          "upper": 0.5,
+          "count": 23,
+          "mean_confidence": 0.46205286947539176,
+          "accuracy": 0.6086956521739131
+        },
+        {
+          "bin": 6,
+          "lower": 0.5,
+          "upper": 0.6000000000000001,
+          "count": 33,
+          "mean_confidence": 0.5560763097853285,
+          "accuracy": 0.5757575757575758
+        },
+        {
+          "bin": 7,
+          "lower": 0.6000000000000001,
+          "upper": 0.7000000000000001,
+          "count": 39,
+          "mean_confidence": 0.6487464308011134,
+          "accuracy": 0.5384615384615384
+        },
+        {
+          "bin": 8,
+          "lower": 0.7000000000000001,
+          "upper": 0.8,
+          "count": 32,
+          "mean_confidence": 0.7551248949642979,
+          "accuracy": 0.46875
+        },
+        {
+          "bin": 9,
+          "lower": 0.8,
+          "upper": 0.9,
+          "count": 39,
+          "mean_confidence": 0.8458672098591762,
+          "accuracy": 0.7948717948717948
+        },
+        {
+          "bin": 10,
+          "lower": 0.9,
+          "upper": 1.0,
+          "count": 357,
+          "mean_confidence": 0.9871890528478696,
+          "accuracy": 0.938375350140056
+        }
+      ]
+    },
+    "temperature_scaled": {
+      "n": 530,
+      "accuracy": 0.8264150943396227,
+      "macro_f1": 0.6761601941894154,
+      "quadratic_weighted_kappa": 0.8836109328017838,
+      "negative_log_likelihood": 0.4674851406108276,
+      "multiclass_brier_score": 0.2515251074774838,
+      "expected_calibration_error_10_bins": 0.03827207585903021,
+      "reliability_bins": [
+        {
+          "bin": 1,
+          "lower": 0.0,
+          "upper": 0.1,
+          "count": 0,
+          "mean_confidence": null,
+          "accuracy": null
+        },
+        {
+          "bin": 2,
+          "lower": 0.1,
+          "upper": 0.2,
+          "count": 0,
+          "mean_confidence": null,
+          "accuracy": null
+        },
+        {
+          "bin": 3,
+          "lower": 0.2,
+          "upper": 0.30000000000000004,
+          "count": 3,
+          "mean_confidence": 0.28393223050142247,
+          "accuracy": 0.6666666666666666
+        },
+        {
+          "bin": 4,
+          "lower": 0.30000000000000004,
+          "upper": 0.4,
+          "count": 13,
+          "mean_confidence": 0.3665137561502843,
+          "accuracy": 0.5384615384615384
+        },
+        {
+          "bin": 5,
+          "lower": 0.4,
+          "upper": 0.5,
+          "count": 45,
+          "mean_confidence": 0.4511943567503194,
+          "accuracy": 0.6222222222222222
+        },
+        {
+          "bin": 6,
+          "lower": 0.5,
+          "upper": 0.6000000000000001,
+          "count": 50,
+          "mean_confidence": 0.5458443972272659,
+          "accuracy": 0.48
+        },
+        {
+          "bin": 7,
+          "lower": 0.6000000000000001,
+          "upper": 0.7000000000000001,
+          "count": 43,
+          "mean_confidence": 0.6467095259880785,
+          "accuracy": 0.627906976744186
+        },
+        {
+          "bin": 8,
+          "lower": 0.7000000000000001,
+          "upper": 0.8,
+          "count": 39,
+          "mean_confidence": 0.7514316023083912,
+          "accuracy": 0.7435897435897436
+        },
+        {
+          "bin": 9,
+          "lower": 0.8,
+          "upper": 0.9,
+          "count": 54,
+          "mean_confidence": 0.8450543147996353,
+          "accuracy": 0.7777777777777778
+        },
+        {
+          "bin": 10,
+          "lower": 0.9,
+          "upper": 1.0,
+          "count": 283,
+          "mean_confidence": 0.9899820735422266,
+          "accuracy": 0.9858657243816255
+        }
+      ]
+    }
+  },
+  "test": {
+    "uncalibrated": {
+      "n": 531,
+      "accuracy": 0.839924670433145,
+      "macro_f1": 0.6901132135262762,
+      "quadratic_weighted_kappa": 0.8922070598849667,
+      "negative_log_likelihood": 0.4615237008964379,
+      "multiclass_brier_score": 0.23464252455112247,
+      "expected_calibration_error_10_bins": 0.05089156570272246,
+      "reliability_bins": [
+        {
+          "bin": 1,
+          "lower": 0.0,
+          "upper": 0.1,
+          "count": 0,
+          "mean_confidence": null,
+          "accuracy": null
+        },
+        {
+          "bin": 2,
+          "lower": 0.1,
+          "upper": 0.2,
+          "count": 0,
+          "mean_confidence": null,
+          "accuracy": null
+        },
+        {
+          "bin": 3,
+          "lower": 0.2,
+          "upper": 0.30000000000000004,
+          "count": 0,
+          "mean_confidence": null,
+          "accuracy": null
+        },
+        {
+          "bin": 4,
+          "lower": 0.30000000000000004,
+          "upper": 0.4,
+          "count": 2,
+          "mean_confidence": 0.3851524172560469,
+          "accuracy": 0.5
+        },
+        {
+          "bin": 5,
+          "lower": 0.4,
+          "upper": 0.5,
+          "count": 19,
+          "mean_confidence": 0.45677138888991425,
+          "accuracy": 0.3157894736842105
+        },
+        {
+          "bin": 6,
+          "lower": 0.5,
+          "upper": 0.6000000000000001,
+          "count": 36,
+          "mean_confidence": 0.5555940135996895,
+          "accuracy": 0.5555555555555556
+        },
+        {
+          "bin": 7,
+          "lower": 0.6000000000000001,
+          "upper": 0.7000000000000001,
+          "count": 27,
+          "mean_confidence": 0.6431783659281437,
+          "accuracy": 0.5925925925925926
+        },
+        {
+          "bin": 8,
+          "lower": 0.7000000000000001,
+          "upper": 0.8,
+          "count": 38,
+          "mean_confidence": 0.7482625208147746,
+          "accuracy": 0.6842105263157895
+        },
+        {
+          "bin": 9,
+          "lower": 0.8,
+          "upper": 0.9,
+          "count": 49,
+          "mean_confidence": 0.8497839398496172,
+          "accuracy": 0.673469387755102
+        },
+        {
+          "bin": 10,
+          "lower": 0.9,
+          "upper": 1.0,
+          "count": 360,
+          "mean_confidence": 0.9879846683903,
+          "accuracy": 0.9555555555555556
+        }
+      ]
+    },
+    "temperature_scaled": {
+      "n": 531,
+      "accuracy": 0.839924670433145,
+      "macro_f1": 0.6901132135262762,
+      "quadratic_weighted_kappa": 0.8922070598849667,
+      "negative_log_likelihood": 0.4310719413205111,
+      "multiclass_brier_score": 0.2284581888535917,
+      "expected_calibration_error_10_bins": 0.02298518481016354,
+      "reliability_bins": [
+        {
+          "bin": 1,
+          "lower": 0.0,
+          "upper": 0.1,
+          "count": 0,
+          "mean_confidence": null,
+          "accuracy": null
+        },
+        {
+          "bin": 2,
+          "lower": 0.1,
+          "upper": 0.2,
+          "count": 0,
+          "mean_confidence": null,
+          "accuracy": null
+        },
+        {
+          "bin": 3,
+          "lower": 0.2,
+          "upper": 0.30000000000000004,
+          "count": 0,
+          "mean_confidence": null,
+          "accuracy": null
+        },
+        {
+          "bin": 4,
+          "lower": 0.30000000000000004,
+          "upper": 0.4,
+          "count": 9,
+          "mean_confidence": 0.37409691073288764,
+          "accuracy": 0.2222222222222222
+        },
+        {
+          "bin": 5,
+          "lower": 0.4,
+          "upper": 0.5,
+          "count": 43,
+          "mean_confidence": 0.4496570058969584,
+          "accuracy": 0.4883720930232558
+        },
+        {
+          "bin": 6,
+          "lower": 0.5,
+          "upper": 0.6000000000000001,
+          "count": 46,
+          "mean_confidence": 0.5440859115780466,
+          "accuracy": 0.6304347826086957
+        },
+        {
+          "bin": 7,
+          "lower": 0.6000000000000001,
+          "upper": 0.7000000000000001,
+          "count": 46,
+          "mean_confidence": 0.6473442390873112,
+          "accuracy": 0.6956521739130435
+        },
+        {
+          "bin": 8,
+          "lower": 0.7000000000000001,
+          "upper": 0.8,
+          "count": 47,
+          "mean_confidence": 0.7503601891011867,
+          "accuracy": 0.723404255319149
+        },
+        {
+          "bin": 9,
+          "lower": 0.8,
+          "upper": 0.9,
+          "count": 51,
+          "mean_confidence": 0.8515319856551101,
+          "accuracy": 0.8235294117647058
+        },
+        {
+          "bin": 10,
+          "lower": 0.9,
+          "upper": 1.0,
+          "count": 289,
+          "mean_confidence": 0.9886358513300687,
+          "accuracy": 0.9896193771626297
+        }
+      ]
+    }
+  },
+  "interpretation": "Temperature scaling changes confidence values but preserves each image's argmax class. It does not improve classification accuracy or establish clinical reliability."
+}

@@ -1,0 +1,156 @@
+{
+  "dataset": "APTOS 2019",
+  "method": "Cumulative-link ordinal logistic head on standardized pooled features from the selected EfficientNet-B0; four ordered thresholds model P(grade > k); inverse-square-root class weights match the CNN loss rule.",
+  "split_sizes": {
+    "train": 2473,
+    "validation": 530,
+    "test": 531
+  },
+  "class_counts_training": [
+    1258,
+    239,
+    654,
+    127,
+    195
+  ],
+  "class_counts_final_refit": [
+    1528,
+    290,
+    794,
+    154,
+    237
+  ],
+  "regularization_candidates": [
+    0.001,
+    0.01,
+    0.1,
+    1.0
+  ],
+  "selection_metric": "Validation Macro-F1; tie-break QWK then accuracy.",
+  "selected_l2_strength": 0.1,
+  "validation_trials": [
+    {
+      "l2_strength": 0.001,
+      "validation_accuracy": 0.7735849056603774,
+      "validation_macro_f1": 0.5945124482755823,
+      "validation_qwk": 0.8820375629063559,
+      "optimizer_iterations": 220,
+      "final_weighted_loss": 0.05299168681522222
+    },
+    {
+      "l2_strength": 0.01,
+      "validation_accuracy": 0.7830188679245284,
+      "validation_macro_f1": 0.5949434507639986,
+      "validation_qwk": 0.8915938549100692,
+      "optimizer_iterations": 109,
+      "final_weighted_loss": 0.09098031020869753
+    },
+    {
+      "l2_strength": 0.1,
+      "validation_accuracy": 0.809433962264151,
+      "validation_macro_f1": 0.6254775096189339,
+      "validation_qwk": 0.8960120188804054,
+      "optimizer_iterations": 82,
+      "final_weighted_loss": 0.13100656842506167
+    },
+    {
+      "l2_strength": 1.0,
+      "validation_accuracy": 0.8,
+      "validation_macro_f1": 0.5668877324208876,
+      "validation_qwk": 0.8799567289814408,
+      "optimizer_iterations": 60,
+      "final_weighted_loss": 0.18784935644051193
+    }
+  ],
+  "test_metrics": {
+    "accuracy": 0.8248587570621468,
+    "macro_f1": 0.6772288974333127,
+    "quadratic_weighted_kappa": 0.9127760330775,
+    "per_class": {
+      "No DR": {
+        "precision": 0.9961089494163424,
+        "recall": 0.9481481481481482,
+        "f1": 0.9715370018975332,
+        "support": 270
+      },
+      "Mild": {
+        "precision": 0.5333333333333333,
+        "recall": 0.6274509803921569,
+        "f1": 0.5765765765765766,
+        "support": 51
+      },
+      "Moderate": {
+        "precision": 0.738562091503268,
+        "recall": 0.8071428571428572,
+        "f1": 0.7713310580204779,
+        "support": 140
+      },
+      "Severe": {
+        "precision": 0.47619047619047616,
+        "recall": 0.35714285714285715,
+        "f1": 0.40816326530612246,
+        "support": 28
+      },
+      "Proliferative DR": {
+        "precision": 0.675,
+        "recall": 0.6428571428571429,
+        "f1": 0.6585365853658537,
+        "support": 42
+      }
+    },
+    "confusion_matrix": [
+      [
+        256,
+        12,
+        2,
+        0,
+        0
+      ],
+      [
+        1,
+        32,
+        18,
+        0,
+        0
+      ],
+      [
+        0,
+        15,
+        113,
+        6,
+        6
+      ],
+      [
+        0,
+        0,
+        11,
+        10,
+        7
+      ],
+      [
+        0,
+        1,
+        9,
+        5,
+        27
+      ]
+    ]
+  },
+  "comparison": [
+    {
+      "model": "EfficientNet-B0 softmax baseline",
+      "accuracy": 0.839924670433145,
+      "macro_f1": 0.6901132135262762,
+      "quadratic_weighted_kappa": 0.8922070598849667
+    },
+    {
+      "model": "Cumulative ordinal logistic head",
+      "accuracy": 0.8248587570621468,
+      "macro_f1": 0.6772288974333127,
+      "quadratic_weighted_kappa": 0.9127760330775
+    }
+  ],
+  "test_split_history_note": "The existing fixed test partition was reported in earlier project iterations; this result is descriptive and was not used to select the ordinal penalty.",
+  "test_used_for_selection": false,
+  "interpretation": "This tests an ordinal output formulation on a shared learned representation. It is not a separately ordinally trained CNN and should not replace the live Grad-CAM model without a separate end-to-end experiment."
+}
