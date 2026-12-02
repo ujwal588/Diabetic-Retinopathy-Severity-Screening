@@ -9,6 +9,7 @@ on:
       - "reports/test_bootstrap_ci.json"
       - "reports/calibration_metrics.json"
       - "reports/calibration_reliability.png"
+      - "reports/letterbox_full_test_metrics.json"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 permissions:
@@ -34,6 +35,7 @@ jobs:
           cp reports/test_bootstrap_ci.json web/test_bootstrap_ci.json
           cp reports/calibration_metrics.json web/calibration_metrics.json
           cp reports/calibration_reliability.png web/calibration_reliability.png
+          cp reports/letterbox_full_test_metrics.json web/letterbox_full_test_metrics.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web

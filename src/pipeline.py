@@ -78,27 +78,61 @@ def _read_aptos(data_dir, cache_size=224):
     out["image_path"]=cached_paths
     return out[["image_id","label","image_path"]], excluded
 
-def manifest_aptos(data_dir, val_fraction=.15, test_fraction=.15, seed=42, save=True):
+def manifest_aptos(data_dir, val_fraction=.15, test_fraction=.15, seed=42, save=True, calibration_fraction=.20):
     if not 0<val_fraction<1 or not 0<test_fraction<1 or val_fraction+test_fraction>=1:
         raise ValueError("validation_fraction and test_fraction must be in (0,1) and sum to < 1")
+    if not 0<=calibration_fraction<1:
+        raise ValueError("calibration_fraction must be between 0 and 1")
     split_file=ROOT/"data"/"splits"/"aptos_split.csv"
     source=Path(data_dir)
     source_available=(source/"train.csv").is_file() and (source/"train_images").is_dir()
-    if split_file.is_file() and (not save or not source_available):
+    saved=None
+    excluded=[]
+    if split_file.is_file():
         saved=pd.read_csv(split_file)
         saved["image_path"]=saved["image_path"].map(lambda p:str((ROOT/p).resolve()))
         missing=[p for p in saved.image_path if not Path(p).is_file()]
         if missing:
-            raise FileNotFoundError(f"Saved APTOS split references a missing image: {missing[0]}")
+            # A saved split may point at the repository-relative data folder
+            # while the real local dataset is configured elsewhere.
+            if not source_available:
+                raise FileNotFoundError(f"Saved APTOS split references a missing image: {missing[0]}")
+            saved=None
+    if saved is not None and {"train","validation","test","calibration"}.issubset(set(saved.split)):
         return saved
-    unique_df, excluded=_read_aptos(data_dir)
-    tr_val, te=train_test_split(unique_df,test_size=test_fraction,random_state=seed,stratify=unique_df.label)
-    rel_val=val_fraction/(1.0-test_fraction)
-    tr, va=train_test_split(tr_val,test_size=rel_val,random_state=seed,stratify=tr_val.label)
-    frames=[]
-    for name,frame in (("train",tr),("validation",va),("test",te)):
-        f=frame.copy(); f["split"]=name; frames.append(f)
-    result=pd.concat(frames,ignore_index=True)
+    if saved is not None and not save:
+        # Keep the established validation and test IDs fixed. Carve calibration
+        # only from the prior training partition, with a deterministic seed.
+        base=saved.copy()
+        train_pool=base[base.split=="train"].copy()
+        if calibration_fraction:
+            tr,cal=train_test_split(train_pool,test_size=calibration_fraction,random_state=seed+1,stratify=train_pool.label)
+            tr=tr.copy(); tr["split"]="train"; cal=cal.copy(); cal["split"]="calibration"
+            other=base[base.split!="train"]
+            return pd.concat([tr,cal,other],ignore_index=True)
+        return base
+    if saved is not None and save and not source_available:
+        base=saved.copy()
+        if "calibration" not in set(base.split) and calibration_fraction:
+            tr,cal=train_test_split(base[base.split=="train"],test_size=calibration_fraction,random_state=seed+1,stratify=base.loc[base.split=="train","label"])
+            tr=tr.copy(); tr["split"]="train"; cal=cal.copy(); cal["split"]="calibration"
+            base=pd.concat([tr,cal,base[base.split!="train"]],ignore_index=True)
+        result=base
+    else:
+        unique_df, excluded=_read_aptos(data_dir)
+        tr_val, te=train_test_split(unique_df,test_size=test_fraction,random_state=seed,stratify=unique_df.label)
+        rel_val=val_fraction/(1.0-test_fraction)
+        tr, va=train_test_split(tr_val,test_size=rel_val,random_state=seed,stratify=tr_val.label)
+        frames=[]
+        for name,frame in (("train",tr),("validation",va),("test",te)):
+            f=frame.copy(); f["split"]=name; frames.append(f)
+        base=pd.concat(frames,ignore_index=True)
+        if calibration_fraction:
+            train_pool=base[base.split=="train"]
+            tr,cal=train_test_split(train_pool,test_size=calibration_fraction,random_state=seed+1,stratify=train_pool.label)
+            tr=tr.copy(); tr["split"]="train"; cal=cal.copy(); cal["split"]="calibration"
+            base=pd.concat([tr,cal,base[base.split!="train"]],ignore_index=True)
+        result=base
     if save:
         split_file.parent.mkdir(parents=True,exist_ok=True)
         saved=result.sort_values(["split","image_id"]).copy()
@@ -109,7 +143,7 @@ def manifest_aptos(data_dir, val_fraction=.15, test_fraction=.15, seed=42, save=
 
 def manifest(val_fraction=.2,seed=42,save=True,cfg=None):
     if cfg and cfg.get("dataset")=="aptos":
-        return manifest_aptos(cfg["data_dir"],float(cfg.get("validation_fraction",val_fraction)),float(cfg.get("test_fraction",0.15)),seed,save=save)
+        return manifest_aptos(cfg["data_dir"],float(cfg.get("validation_fraction",val_fraction)),float(cfg.get("test_fraction",0.15)),seed,save=save,calibration_fraction=float(cfg.get("calibration_fraction",.20)))
     if not 0<val_fraction<1: raise ValueError("validation_fraction must be between 0 and 1")
     tv=_read("Training"); test=_read("Testing")
     tr,va=train_test_split(tv,test_size=val_fraction,random_state=seed,stratify=tv.label)
@@ -232,7 +266,7 @@ def evaluate(checkpoint=None, split="test"):
     split_name=("held-out test partition" if ds_name=="APTOS 2019" else "official testing set") if split=="test" else "validation partition"
     result={"dataset":ds_name,"split":split_name,"n":len(y),"accuracy":float(accuracy_score(y,p)),
       "macro_f1":float(f1_score(y,p,average="macro",zero_division=0)),"quadratic_weighted_kappa":float(cohen_kappa_score(y,p,weights="quadratic")),
-      "per_class":{c:{k:float(rep[c][k]) for k in ("precision","recall","f1-score","support")} for c in CLASSES},
+      "confusion_matrix":cm.tolist(),"partition_sizes":{name:int((rows.split==name).sum()) for name in ("train","calibration","validation","test")},"per_class":{c:{k:float(rep[c][k]) for k in ("precision","recall","f1-score","support")} for c in CLASSES},
       "referable_definition":"five-class argmax grades 2-4","referable_sensitivity":tp/(tp+fn) if tp+fn else None,
       "referable_specificity":tn/(tn+fp) if tn+fp else None,"referable_confusion":{"tn":tn,"fp":fp,"fn":fn,"tp":tp}}
     out=ROOT/"reports"; out.mkdir(exist_ok=True)
@@ -259,7 +293,7 @@ def calibration_temperature():
         return 1.0
 
 def predict_image(image,net,cfg,device):
-    """Run local inference and Grad-CAM without persisting an uploaded image."""
+    """Run local inference, Grad-CAM, and an occlusion sensitivity check."""
     image=image.convert("RGB")
     geometry=cfg.get("image_geometry","stretch")
     x=transform(int(cfg["image_size"]),False,geometry)(image).unsqueeze(0).to(device)
@@ -290,7 +324,39 @@ def predict_image(image,net,cfg,device):
     display_image=image.resize((map_size[1],map_size[0]),Image.Resampling.LANCZOS) if scale<1 else image
     base=np.asarray(display_image).astype(np.float32); heat=np.zeros_like(base); heat[:,:,0]=cam*255
     overlay=(.58*base+.42*heat).clip(0,255).astype("uint8")
-    return {"grade":grade,"class_name":CLASSES[grade],"probabilities":probs,"raw_probabilities":raw_probs,"calibration_temperature":temperature,"referable":grade>=2,"gradcam":Image.fromarray(overlay)}
+    # Occlusion sensitivity: replace overlapping 32x32 regions with normalized
+    # channel means (zero), then measure the selected class-probability drop.
+    # Mini-batches keep the additional explanation pass bounded in memory.
+    size=box; patch=32; stride=24
+    starts=list(range(0,max(1,size-patch+1),stride))
+    if starts[-1] != size-patch: starts.append(size-patch)
+    locations=[(top,left) for top in starts for left in starts]
+    batches=[]; batch_locs=[]
+    with torch.inference_mode():
+        base_score=float((net(x)/temperature).softmax(1)[0,grade].item())
+        for offset in range(0,len(locations),16):
+            part=locations[offset:offset+16]
+            masked=x.expand(len(part),-1,-1,-1).clone()
+            for idx,(top,left) in enumerate(part):
+                masked[idx,:,top:top+patch,left:left+patch]=0
+            scores=(net(masked)/temperature).softmax(1)[:,grade].detach().cpu().numpy()
+            batches.extend(np.maximum(0.0,base_score-scores).tolist())
+            batch_locs.extend(part)
+    occ=np.zeros((size,size),dtype=np.float32); hits=np.zeros_like(occ)
+    for score,(top,left) in zip(batches,batch_locs):
+        occ[top:top+patch,left:left+patch]+=float(score)
+        hits[top:top+patch,left:left+patch]+=1
+    occ/=np.maximum(hits,1)
+    if float(occ.max())>0: occ/=float(occ.max())
+    if geometry=="letterbox":
+        fitted=ImageOps.contain(image,(box,box),method=Image.Resampling.LANCZOS)
+        left_pad=(box-fitted.width)//2; top_pad=(box-fitted.height)//2
+        occ=occ[top_pad:top_pad+fitted.height,left_pad:left_pad+fitted.width]
+    occ=np.asarray(Image.fromarray(occ).resize((map_size[1],map_size[0]),Image.Resampling.BILINEAR)).clip(0,1)
+    occ_base=np.asarray(display_image).astype(np.float32); occ_heat=np.zeros_like(occ_base)
+    occ_heat[:,:,2]=occ*255
+    occ_overlay=(.58*occ_base+.42*occ_heat).clip(0,255).astype("uint8")
+    return {"grade":grade,"class_name":CLASSES[grade],"probabilities":probs,"raw_probabilities":raw_probs,"calibration_temperature":temperature,"referable":grade>=2,"gradcam":Image.fromarray(overlay),"occlusion":Image.fromarray(occ_overlay)}
 
 def predict(image_path,checkpoint=None):
     path=Path(checkpoint or ROOT/"artifacts"/"checkpoints"/"best_model.pt")

@@ -1,9 +1,9 @@
-"""Fit one-parameter temperature scaling on APTOS validation predictions.
+"""Fit temperature scaling on a dedicated APTOS calibration partition.
 
-Validation is used for temperature fitting; the fixed test split is scored only
-after the scalar is fixed. This project has already used validation for training
-selection, and the test set has appeared in earlier reports, so results are
-transparent retrospective estimates rather than pristine confirmatory results.
+The calibration examples are excluded from gradient training and from validation-
+based model selection. The fixed test split is scored only after temperature is
+fitted. This dataset has appeared in earlier project reports, so results remain
+retrospective rather than pristine confirmatory evidence.
 """
 import json
 import sys
@@ -92,38 +92,41 @@ def main():
     net, ck = load_model(checkpoint, device)
     cfg = ck["config"]
     rows = manifest(float(cfg["validation_fraction"]), int(ck["seed"]), save=False, cfg=cfg)
-    val = rows.loc[rows.split == "validation"].reset_index(drop=True)
+    calibration = rows.loc[rows.split == "calibration"].reset_index(drop=True)
     test = rows.loc[rows.split == "test"].reset_index(drop=True)
-    print(f"Scoring fixed model on validation={len(val)} and test={len(test)} real APTOS images…", flush=True)
-    val_ids, y_val, z_val = infer_logits(net, val, cfg, device)
+    if calibration.empty:
+        raise RuntimeError("No calibration partition. Set calibration_fraction in configs/aptos.yaml and retrain.")
+    print(f"Scoring fixed model on calibration={len(calibration)} and test={len(test)} real APTOS images…", flush=True)
+    cal_ids, y_cal, z_cal = infer_logits(net, calibration, cfg, device)
     test_ids, y_test, z_test = infer_logits(net, test, cfg, device)
 
     def objective(log_temperature):
         temperature = float(np.exp(log_temperature))
-        scaled = z_val / temperature
-        return float(np.mean(logsumexp(scaled, axis=1) - scaled[np.arange(len(y_val)), y_val]))
+        scaled = z_cal / temperature
+        return float(np.mean(logsumexp(scaled, axis=1) - scaled[np.arange(len(y_cal)), y_cal]))
 
     # Search in log(T): broad positive range; one scalar, no test-set tuning.
     fit = minimize_scalar(objective, bounds=(-5.0, 5.0), method="bounded", options={"xatol": 1e-8})
     temperature = float(np.exp(fit.x))
     if abs(fit.x) > 4.99:
         raise RuntimeError("Temperature optimum reached the search boundary; expand the range before reporting.")
-    p_val_raw = softmax_rows(z_val)
-    p_val_cal = softmax_rows(z_val / temperature)
+    p_cal_raw = softmax_rows(z_cal)
+    p_cal_cal = softmax_rows(z_cal / temperature)
     p_test_raw = softmax_rows(z_test)
     p_test_cal = softmax_rows(z_test / temperature)
 
     metrics = {
         "dataset": "APTOS 2019",
-        "method": "Scalar temperature scaling; T fitted by minimizing validation negative log-likelihood in log-temperature space.",
+        "method": "Scalar temperature scaling; T fitted by minimizing calibration-partition negative log-likelihood in log-temperature space.",
         "temperature": temperature,
-        "temperature_fit": {"optimizer": "bounded one-dimensional scalar minimization", "objective": "validation multiclass negative log-likelihood", "test_used": False},
+        "temperature_fit": {"optimizer": "bounded one-dimensional scalar minimization", "objective": "calibration-partition multiclass negative log-likelihood", "test_used": False},
         "reliability_bins": {"method": "10 equal-width confidence bins"},
         "partition_history": {
-            "calibration_partition": "APTOS validation (n=530); this partition was previously used for early stopping and training-setting selection, so this is retrospective calibration.",
-            "evaluation_partition": "APTOS fixed test (n=531); this partition was reported in prior project iterations, so it is not a new confirmatory estimate.",
+            "calibration_partition": f"Dedicated stratified holdout carved from the former training pool (n={len(calibration)}); excluded from gradient updates and validation-based checkpoint selection for this retrained model. These images were seen by superseded checkpoints that used the former full training pool, so independence applies to the current retrain, not the full project history.",
+            "model_selection_partition": f"APTOS validation (n={int((rows.split == 'validation').sum())}); used for early stopping and remains separate from calibration fitting.",
+            "evaluation_partition": f"APTOS fixed test (n={len(test)}); not used for fitting or checkpoint selection, but was reported in earlier project iterations and is therefore retrospective.",
         },
-        "validation": {"uncalibrated": metric_set(y_val, p_val_raw), "temperature_scaled": metric_set(y_val, p_val_cal)},
+        "calibration": {"uncalibrated": metric_set(y_cal, p_cal_raw), "temperature_scaled": metric_set(y_cal, p_cal_cal)},
         "test": {"uncalibrated": metric_set(y_test, p_test_raw), "temperature_scaled": metric_set(y_test, p_test_cal)},
         "interpretation": "Temperature scaling changes confidence values but preserves each image's argmax class. It does not improve classification accuracy or establish clinical reliability.",
     }
@@ -161,8 +164,8 @@ def main():
 
     summary = {
         "temperature": temperature,
-        "validation_nll_before": metrics["validation"]["uncalibrated"]["negative_log_likelihood"],
-        "validation_nll_after": metrics["validation"]["temperature_scaled"]["negative_log_likelihood"],
+        "calibration_nll_before": metrics["calibration"]["uncalibrated"]["negative_log_likelihood"],
+        "calibration_nll_after": metrics["calibration"]["temperature_scaled"]["negative_log_likelihood"],
         "test_nll_before": metrics["test"]["uncalibrated"]["negative_log_likelihood"],
         "test_nll_after": metrics["test"]["temperature_scaled"]["negative_log_likelihood"],
         "test_ece_before": metrics["test"]["uncalibrated"]["expected_calibration_error_10_bins"],

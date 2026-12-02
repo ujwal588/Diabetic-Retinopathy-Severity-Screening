@@ -154,7 +154,7 @@ def main():
     output = {
         "dataset": "APTOS 2019",
         "method": "Cumulative-link ordinal logistic head on standardized pooled features from the selected EfficientNet-B0; four ordered thresholds model P(grade > k); inverse-square-root class weights match the CNN loss rule.",
-        "split_sizes": {name: int(len(frame)) for name, frame in frames.items()},
+        "split_sizes": {"train": int(len(frames["train"])), "calibration": int((rows.split == "calibration").sum()), "validation": int(len(frames["validation"])), "test": int(len(frames["test"]))},
         "class_counts_training": counts.tolist(),
         "class_counts_final_refit": refit_counts.tolist(),
         "regularization_candidates": lambdas,

@@ -1,6 +1,5 @@
 Model,Approach,Accuracy,Macro-F1,Quadratic weighted kappa,Referable sensitivity,Referable specificity,Test images
-EfficientNet-B0,Fine-tuned end-to-end image model,0.828625,0.680990,0.878394,0.900000,0.943925,531
-Logistic regression,Validation-grid selected; refit on train + validation EfficientNet features,0.789077,0.633962,0.856527,0.885714,0.937695,531
-RBF support vector machine,Validation-grid selected; refit on train + validation EfficientNet features,0.824859,0.689682,0.876793,0.890476,0.950156,531
-Random forest,Validation-grid selected; refit on train + validation EfficientNet features,0.822976,0.666694,0.883443,0.895238,0.943925,531
-Cumulative ordinal logistic head,Validation-grid selected; refit on train + validation letterbox EfficientNet features,0.775895,0.563179,0.876920,0.866667,0.937695,531
+EfficientNet-B0,Fine-tuned end-to-end image model,0.798493,0.640941,0.852915,0.866667,0.931464,531
+Logistic regression,Validation-grid selected; refit on train + validation EfficientNet features,0.794727,0.633294,0.853761,0.890476,0.931464,531
+RBF support vector machine,Validation-grid selected; refit on train + validation EfficientNet features,0.800377,0.648035,0.870711,0.852381,0.940810,531
+Random forest,Validation-grid selected; refit on train + validation EfficientNet features,0.813559,0.635208,0.864510,0.904762,0.934579,531

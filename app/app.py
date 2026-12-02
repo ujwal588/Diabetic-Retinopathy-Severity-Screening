@@ -211,26 +211,27 @@ def screening_report(result):
     probability_ax=fig.add_axes([.13,.386,.75,.164]);draw_probability_axes(probability_ax,result["probabilities"],scale=.9,show_title=False)
     probability_ax.set_ylabel("");probability_ax.tick_params(axis="x",labelsize=8,pad=3);probability_ax.tick_params(axis="y",labelsize=8,pad=2)
     # Separate image explanation and human follow-up panels.
-    panel(.075,.075,.385,.263,"#f0f7e4",edge="#e3edcf")
-    panel(.515,.075,.410,.263,"#fff7e8",edge="#f0e6cf")
+    panel(.075,.075,.52,.263,"#f0f7e4",edge="#e3edcf")
+    panel(.635,.075,.29,.263,"#fff7e8",edge="#f0e6cf")
     fig.text(.098,.316,"IMAGE EXPLANATION",fontsize=8.5,color="#718d2b",weight="bold",va="top")
-    fig.text(.098,.292,"Side by side: the upload and regions influencing its predicted grade.",fontsize=8.0,color=muted,va="top")
-    overlay=result["gradcam"]
+    fig.text(.098,.292,"Two complementary model-sensitivity views; neither identifies lesions.",fontsize=7.8,color=muted,va="top")
+    gradcam=result["gradcam"]; occlusion=result["occlusion"]
     source_bytes=result.get("source_image_bytes")
-    source=Image.open(io.BytesIO(source_bytes)).convert("RGB") if source_bytes else overlay
-    fig.text(.105,.268,"UPLOADED IMAGE",fontsize=7.1,color=muted,weight="bold",ha="center",va="top")
-    fig.text(.285,.268,"GRAD-CAM OVERLAY",fontsize=7.1,color=muted,weight="bold",ha="center",va="top")
-    box_w,box_h=.155,.155
-    for x,display in ((.105,source),(.285,overlay)):
+    source=Image.open(io.BytesIO(source_bytes)).convert("RGB") if source_bytes else gradcam
+    items=[("UPLOAD",source),("GRAD-CAM",gradcam),("OCCLUSION",occlusion)]
+    box_w,box_h=.115,.145
+    for idx,(label,display) in enumerate(items):
+        x=.105+idx*.158
+        fig.text(x+box_w/2,.268,label,fontsize=6.8,color=muted,weight="bold",ha="center",va="top")
         aspect=display.width/display.height
         image_w=min(box_w,box_h*aspect);image_h=image_w/aspect
-        ax=fig.add_axes([x+(box_w-image_w)/2,.095+(box_h-image_h)/2,image_w,image_h])
+        ax=fig.add_axes([x+(box_w-image_w)/2,.105+(box_h-image_h)/2,image_w,image_h])
         ax.imshow(display);ax.axis("off")
-    fig.text(.538,.316,"WHAT TO DO WITH THIS",fontsize=8.5,color="#92713a",weight="bold",va="top")
+    fig.text(.658,.316,"WHAT TO DO WITH THIS",fontsize=8.1,color="#92713a",weight="bold",va="top")
     guidance=follow_up_note(int(result["grade"]))
-    fig.text(.538,.287,textwrap.fill(guidance,47),fontsize=9.6,color=ink,va="top",linespacing=1.35)
+    fig.text(.658,.287,textwrap.fill(guidance,33),fontsize=8.9,color=ink,va="top",linespacing=1.3)
     urgent="Sudden vision changes or new floaters need prompt professional attention, regardless of this result."
-    fig.text(.538,.14,textwrap.fill(urgent,43),fontsize=8.7,color="#775d35",weight="bold",va="top",linespacing=1.25)
+    fig.text(.658,.14,textwrap.fill(urgent,33),fontsize=8.0,color="#775d35",weight="bold",va="top",linespacing=1.2)
     # One quiet footer keeps the educational boundary visible without competing.
     fig.text(.085,.048,"Research prototype · not clinically validated · cannot diagnose or set urgency. Keep clinician-recommended dilated eye exams.",fontsize=8.1,color=muted,va="top")
     fig.text(.085,.030,"Educational references: National Eye Institute · American Academy of Ophthalmology DR Preferred Practice Pattern (2025)",fontsize=7.7,color="#858b80",va="top")
@@ -323,7 +324,7 @@ if screen_tab.open:
                                 try:
                                     progress.write("Loading the trained EfficientNet-B0 checkpoint.")
                                     net,ck,device=cached_model(str(CHECKPOINT.resolve()),CHECKPOINT.stat().st_mtime_ns)
-                                    progress.write("Calculating the five class scores and Grad-CAM map.")
+                                    progress.write("Calculating the five class scores, Grad-CAM, and occlusion check.")
                                     start=time.perf_counter()
                                     from src.pipeline import predict_image
                                     with st.spinner("The model is analyzing your image…"):out=predict_image(image,net,ck["config"],device)
@@ -347,7 +348,7 @@ if screen_tab.open:
                 with details:
                     with st.container(border=True):
                         st.markdown('<div class="eyebrow">What happens next</div>',unsafe_allow_html=True)
-                        st.markdown('<br><span class="step-dot">1</span><b>Classify</b><p class="small-note">The model estimates probabilities across five DR severity grades.</p><span class="step-dot">2</span><b>Summarize</b><p class="small-note">A simple grade 2–4 rule marks the prediction as referable for this demo.</p><span class="step-dot">3</span><b>Visualize</b><p class="small-note">Grad-CAM highlights image regions with greater influence on its selected class.</p><hr><span class="small-note">A sensitivity view is a model explanation, not evidence of a lesion. Scores are temperature-scaled on the existing validation partition; this does not make them clinical certainty.</span>',unsafe_allow_html=True)
+                        st.markdown('<br><span class="step-dot">1</span><b>Classify</b><p class="small-note">The model estimates probabilities across five DR severity grades.</p><span class="step-dot">2</span><b>Summarize</b><p class="small-note">A simple grade 2–4 rule marks the prediction as referable for this demo.</p><span class="step-dot">3</span><b>Visualize</b><p class="small-note">Grad-CAM highlights image regions with greater influence on its selected class.</p><hr><span class="small-note">A sensitivity view is a model explanation, not evidence of a lesion. Scores are temperature-scaled with a dedicated calibration holdout; this does not make them clinical certainty.</span>',unsafe_allow_html=True)
             elif not upload:
                 st.markdown('<div class="upload-card"><div class="eyebrow">A simple three-step study</div><br><span class="step-dot">1</span>Choose a JPEG or PNG&nbsp;&nbsp; <span class="step-dot">2</span>Run the local model&nbsp;&nbsp; <span class="step-dot">3</span>Explore the prediction and map<br><br><span class="small-note">For best results, use a centered, well-lit fundus image at least 224 pixels on each side.</span></div>',unsafe_allow_html=True)
             result=st.session_state.get("screen_result")
@@ -367,18 +368,22 @@ if screen_tab.open:
                 with left:
                     flag="Referable · grade 2–4" if result["referable"] else "Non-referable · grade 0–1"
                     pill_cls="pill pill-ref" if result["referable"] else "pill"
-                    st.markdown(f'<div class="card"><div class="muted">Predicted severity</div><div class="grade">Grade {result["grade"]} · {result["class_name"]}</div><p><span class="{pill_cls}">{flag}</span></p><span class="muted">Processed in {result["elapsed"]:.2f} s · validation-fitted temperature scaling (T={result["calibration_temperature"]:.3f})</span></div>',unsafe_allow_html=True)
+                    st.markdown(f'<div class="card"><div class="muted">Predicted severity</div><div class="grade">Grade {result["grade"]} · {result["class_name"]}</div><p><span class="{pill_cls}">{flag}</span></p><span class="muted">Processed in {result["elapsed"]:.2f} s · calibration-set temperature scaling (T={result["calibration_temperature"]:.3f})</span></div>',unsafe_allow_html=True)
                     ranked=sorted(enumerate(result["probabilities"]),key=lambda pair:pair[1],reverse=True)
                     first,second=ranked[:2]
-                    st.markdown(f'<div class="why-card"><div class="eyebrow">Why this grade?</div><br>The classifier selected <b>{CLASSES[first[0]]}</b> because it had the highest model score ({pct(first[1])}). The next closest class was <b>{CLASSES[second[0]]}</b> ({pct(second[1])}). The referral badge follows the project rule: grades 2–4 are marked referable.<br><br><span class="muted">Scores are scaled using one temperature fit on the existing APTOS validation partition; they are not clinical certainty. The image map shows influential regions, not a list of detected lesions.</span></div>',unsafe_allow_html=True)
+                    st.markdown(f'<div class="why-card"><div class="eyebrow">Why this grade?</div><br>The classifier selected <b>{CLASSES[first[0]]}</b> because it had the highest model score ({pct(first[1])}). The next closest class was <b>{CLASSES[second[0]]}</b> ({pct(second[1])}). The referral badge follows the project rule: grades 2–4 are marked referable.<br><br><span class="muted">Scores are scaled using one temperature fit on a separate calibration partition; they are not clinical certainty. Grad-CAM and occlusion show model sensitivity, not confirmed lesions.</span></div>',unsafe_allow_html=True)
                     st.markdown("#### Class probabilities")
                     st.html(probability_svg(result["probabilities"]))
                     st.markdown(f'<div class="guidance-card"><b>Professional follow-up context</b><br>{follow_up_note(int(result["grade"]))}</div>',unsafe_allow_html=True)
                 with right:
                     st.markdown("#### What influenced this output?")
-                    st.caption("Grad-CAM · post-hoc visual explanation")
-                    st.image(result["gradcam"],caption="Red overlay marks regions with greater gradient influence on the selected class.",width=480)
-                    st.caption("This heatmap can help inspect the model's focus, but it does not prove highlighted areas are lesions or explain clinical reasoning.")
+                    st.caption("Two post-hoc sensitivity views · neither is a lesion detector")
+                    map_left,map_right=st.columns(2,gap="small")
+                    with map_left:
+                        st.image(result["gradcam"],caption="Grad-CAM · gradient influence on the selected class.",width="stretch")
+                    with map_right:
+                        st.image(result["occlusion"],caption="Occlusion · areas where neutral masking lowered the selected score.",width="stretch")
+                    st.caption("The methods provide different views of model sensitivity; neither proves a highlighted area is a lesion or explains clinical reasoning.")
 
 if performance_tab.open:
     with performance_tab:
@@ -409,14 +414,14 @@ if performance_tab.open:
         if calibration:
             st.divider();st.markdown("#### Confidence calibration")
             before=calibration["test"]["uncalibrated"];after=calibration["test"]["temperature_scaled"]
-            st.caption(f"One temperature (T={calibration['temperature']:.3f}) was fitted by minimizing validation negative log-likelihood. Temperature scaling changes confidence scores, not the predicted grade.")
+            st.caption(f"One temperature (T={calibration['temperature']:.3f}) was fitted by minimizing negative log-likelihood on the dedicated calibration holdout, separate from model selection. Temperature scaling changes confidence scores, not the predicted grade.")
             c1,c2,c3=st.columns(3)
             c1.metric("Test NLL",f"{before['negative_log_likelihood']:.3f}",delta=f"{after['negative_log_likelihood']-before['negative_log_likelihood']:+.3f} after scaling",delta_color="inverse")
             c2.metric("Test Brier score",f"{before['multiclass_brier_score']:.3f}",delta=f"{after['multiclass_brier_score']-before['multiclass_brier_score']:+.3f} after scaling",delta_color="inverse")
             c3.metric("Test ECE · 10 bins",f"{before['expected_calibration_error_10_bins']:.3f}",delta=f"{after['expected_calibration_error_10_bins']-before['expected_calibration_error_10_bins']:+.3f} after scaling",delta_color="inverse")
             reliability=REPORTS/"calibration_reliability.png"
             if reliability.is_file():st.image(str(reliability),caption="Descriptive reliability diagram on the fixed APTOS test split.",width=420)
-            st.caption("Calibration used the existing validation partition, which had already informed early stopping and training-setting selection; these are retrospective project results, not independent calibration evidence.")
+            st.caption("The calibration holdout is separate from this checkpoint's training updates and validation-based selection, but it was in the superseded model's training pool. The test partition also appeared in earlier reports, so these results are retrospective.")
         comparison=REPORTS/"model_comparison.csv"
         st.divider();st.markdown("#### Model comparison")
         if comparison.is_file():
@@ -447,13 +452,13 @@ if about_tab.open:
     with about_tab:
         st.markdown('<div class="eyebrow">Model &amp; Methodology</div>',unsafe_allow_html=True)
         st.subheader("Transparent Five-Grade DR Baseline")
-        st.write("RetinaScreen evaluates an EfficientNet-B0 classifier trained on five diabetic retinopathy severity grades, pairing held-out test metrics and bootstrap confidence intervals with per-image Grad-CAM attribution.")
+        st.write("RetinaScreen evaluates an EfficientNet-B0 classifier trained on five diabetic retinopathy severity grades, pairing held-out test metrics and bootstrap confidence intervals with per-image Grad-CAM and occlusion sensitivity maps.")
         left,right=st.columns(2,gap="large")
         with left:
             with st.container(border=True):
                 st.markdown("#### Model at a glance")
                 status="Trained checkpoint available" if ready else "Checkpoint missing · train before screening"
-                st.markdown(f"**Status** · {status}  \n**Architecture** · ImageNet EfficientNet-B0 with five outputs.  \n**Input** · 224 × 224 letterboxed RGB, ImageNet normalization.  \n**Training** · AdamW, inverse-square-root class weighting, seed 42, early stopping on validation loss.  \n**Explanation** · Grad-CAM at the final feature block.")
+                st.markdown(f"**Status** · {status}  \n**Architecture** · ImageNet EfficientNet-B0 with five outputs.  \n**Input** · 224 × 224 letterboxed RGB, ImageNet normalization.  \n**Training** · AdamW, inverse-square-root class weighting, seed 42, early stopping on validation loss.  \n**Explanation** · Grad-CAM at the final feature block, plus a 32 × 32 occlusion sensitivity check.")
         with right:
             with st.container(border=True):
                 st.markdown("#### Data and care")

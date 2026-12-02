@@ -1,3 +1,3 @@
 model,accuracy,macro_f1,quadratic_weighted_kappa
-EfficientNet-B0 softmax baseline,0.828625,0.680990,0.878394
-Cumulative ordinal logistic head,0.775895,0.563179,0.876920
+EfficientNet-B0 softmax baseline,0.798493,0.640941,0.852915
+Cumulative ordinal logistic head,0.777778,0.546892,0.881210

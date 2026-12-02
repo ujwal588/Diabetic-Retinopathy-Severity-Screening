@@ -124,9 +124,10 @@ class Handler(BaseHTTPRequestHandler):
             model, config, device = load_bundle()
             started = time.perf_counter()
             result = predict_image(image, model, config, device)
-            output = io.BytesIO()
-            result["gradcam"].save(output, format="PNG")
-            encoded = base64.b64encode(output.getvalue()).decode("ascii")
+            def encode_png(image):
+                output = io.BytesIO()
+                image.save(output, format="PNG")
+                return "data:image/png;base64," + base64.b64encode(output.getvalue()).decode("ascii")
             self.send_json(200, {
                 "grade": result["grade"],
                 "class_name": result["class_name"],
@@ -135,8 +136,9 @@ class Handler(BaseHTTPRequestHandler):
                 "calibration_temperature": result["calibration_temperature"],
                 "referable": result["referable"],
                 "elapsed_seconds": round(time.perf_counter() - started, 2),
-                "gradcam_data_url": "data:image/png;base64," + encoded,
-                "note": "Grad-CAM highlights model influence; it does not identify confirmed lesions.",
+                "gradcam_data_url": encode_png(result["gradcam"]),
+                "occlusion_data_url": encode_png(result["occlusion"]),
+                "note": "Grad-CAM and occlusion show model sensitivity, not confirmed lesions or clinical reasoning.",
             })
         except Exception as exc:
             self.send_json(500, {"error": f"Local model could not complete the screening: {exc}"})

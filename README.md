@@ -2,20 +2,20 @@
 
 **[Open the live website](https://ujwal588.github.io/Diabetic-Retinopathy-Severity-Screening/)** · [GitHub repository](https://github.com/ujwal588/Diabetic-Retinopathy-Severity-Screening) · [Research paper (PDF)](reports/RetinaScreen_APTOS_IEEE_Research_Report_Final.pdf)
 
-An academic research prototype for five-grade diabetic retinopathy (DR) classification from retinal fundus photographs. It uses an ImageNet-initialized EfficientNet-B0 classifier, a referable-DR rule, and Grad-CAM visual attribution. It is not clinically validated and must not be used to make medical decisions.
+An academic research prototype for five-grade diabetic retinopathy (DR) classification from retinal fundus photographs. It uses an ImageNet-initialized EfficientNet-B0 classifier, a referable-DR rule, and two post-hoc image sensitivity views: Grad-CAM and occlusion. It is not clinically validated and must not be used to make medical decisions.
 
 ## Dataset and split
 
-The active model and evaluation use the **APTOS 2019 Blindness Detection** labeled training set. The primary EfficientNet-B0 checkpoint is fully trained from ImageNet initialization using letterboxed images: each full image is fit inside a 224 × 224 square without cropping or changing its proportions, with black padding around it. The same seed, split, class weighting, optimizer settings, and early stopping were used as the stretch-resized baseline. No synthetic images were used.
+The active model and evaluation use the **APTOS 2019 Blindness Detection** labeled training set. The primary EfficientNet-B0 checkpoint is fully trained from ImageNet initialization using letterboxed images: each full image is fit inside a 224 × 224 square without cropping or changing its proportions, with black padding around it. No synthetic images were used. The active model uses separate train, calibration, validation, and test groups; the older stretch baseline predates this calibration holdout.
 
 | APTOS split | Preprocessing | Accuracy | Macro-F1 | QWK |
 |---|---|---:|---:|---:|
 | Validation (n=530) | Stretch | 83.4% | 0.664 | 0.892 |
-| Validation (n=530) | Letterbox | 80.6% | 0.636 | 0.868 |
-| Test (n=531) | Stretch | 84.0% | 0.690 | 0.892 |
-| Test (n=531) | Letterbox | 82.9% | 0.681 | 0.878 |
+| Validation (n=530) | Letterbox · earlier run | 80.6% | 0.636 | 0.868 |
+| Test (n=531) | Stretch · earlier run | 84.0% | 0.690 | 0.892 |
+| Test (n=531) | Active letterbox retrain with calibration holdout | 79.8% | 0.641 | 0.853 |
 
-Letterboxing kept all retinal content in frame and avoided geometric stretching, while the test scores were modestly lower (1.1 percentage points in accuracy, 0.009 in Macro-F1, and 0.014 in QWK). The test figures are descriptive because this fixed split appeared in earlier project reports; validation was used for checkpoint selection. Letterbox is now the app default because preserving the full retinal field and its proportions is the chosen project priority, despite its modestly lower measured scores. Full details are in `reports/letterbox_full_comparison.json`; the separately saved checkpoint is `artifacts/checkpoints/best_model_letterbox_full.pt` (local model files are not committed).
+The old stretch-versus-letterbox comparison is historical. The active letterbox model was retrained after reserving 495 of the former training images for separate calibration, which reduced the gradient-training pool; its 79.8% test accuracy is not a direct comparison with the earlier stretch run. The calibration images were previously in the superseded model's training pool, and the fixed test partition appeared in earlier project reports; all current scores are retrospective. Full details are in `reports/letterbox_full_comparison.json`; the separately saved checkpoint is `artifacts/checkpoints/best_model_letterbox_full.pt` (local model files are not committed).
 
 Place the labeled APTOS training files under `data/aptos/` so the layout is:
 
@@ -49,20 +49,20 @@ streamlit run app/app.py
 
 The training configuration is in `configs/aptos.yaml`. The selected APTOS settings are 224-pixel inputs, ImageNet normalization, inverse-square-root weighted cross-entropy, AdamW with learning rate 0.00003 and weight decay 0.0001, seed 42, and early stopping by validation loss. These values came from the documented validation search described below. Pretrained weights are downloaded the first time unless `--no-pretrained` is passed. Training writes the checkpoint and history locally; checkpoints are intentionally excluded from Git.
 
-The dashboard supports one-image screening, five class scores, Grad-CAM, a downloadable PDF report, held-out metrics, and the model/data notes. Uploaded images are processed in the local app session and are not saved by the dashboard.
+The dashboard supports one-image screening, five class scores, Grad-CAM, an occlusion sensitivity check, a downloadable PDF report, held-out metrics, and the model/data notes. Uploaded images are processed in the local app session and are not saved by the dashboard.
 
 ## Compare model approaches
 
-The site shows a direct stretch-versus-letterbox comparison. Its separate classifier-head comparison uses features from the active letterbox EfficientNet: logistic regression, an RBF support vector machine (SVM), a random forest, and a cumulative ordinal logistic head. All four alternative heads use pooled features from the same letterbox EfficientNet checkpoint; they are not independently trained image architectures. The ordinal head adds ordered thresholds for grades 0–4.
+The site shows a historical stretch-versus-letterbox comparison and labels it as an earlier experiment. The website compares the image classifier with logistic regression, an RBF support vector machine (SVM), and a random forest. The separate ordinal-head experiment is saved in reports/ordinal_head_comparison.json. These alternatives use pooled features from the same letterbox EfficientNet checkpoint; they are not independent image architectures. The ordinal head adds ordered thresholds for grades 0–4.
 
 The previous comparison used cross-validation after extracting features with a backbone trained on the entire training split. That allowed fold-validation information to influence the shared representation. The replacement procedure extracts features from a backbone trained on the APTOS training partition, chooses each classifier’s parameters from a fixed grid using the existing validation partition, then refits the selected head on train plus validation features. The test data are not used for these parameter choices. The fixed test split has appeared in earlier project reports, so the refreshed test scores are descriptive rather than a new untouched benchmark.
 
 Validation grids were deliberately small and deterministic:
 
-- Logistic regression: <code>C = [0.03, 0.1, 0.3, 1.0]</code>; selected <code>C = 0.1</code>.
-- RBF SVM: <code>C = [0.5, 1, 2, 4]</code>, <code>gamma = [0.0003, 0.001, 0.003]</code>; selected <code>C = 4</code>, <code>gamma = 0.001</code>.
+- Logistic regression: <code>C = [0.03, 0.1, 0.3, 1.0]</code>; selected <code>C = 0.3</code>.
+- RBF SVM: <code>C = [0.5, 1, 2, 4]</code>, <code>gamma = [0.0003, 0.001, 0.003]</code>; selected <code>C = 1</code>, <code>gamma = 0.001</code>.
 - Random forest: <code>n_estimators = [200, 400]</code>, <code>min_samples_leaf = [2, 4, 8]</code>, <code>max_features = sqrt</code>; selected 400 trees and leaf size 4.
-- Ordinal head: L2 strengths <code>[0.001, 0.01, 0.1, 1.0]</code>; selected <code>0.1</code> by validation Macro-F1, with QWK and accuracy tie-breaks.
+- Ordinal head: L2 strengths <code>[0.001, 0.01, 0.1, 1.0]</code>; selected <code>0.01</code> by validation Macro-F1, with QWK and accuracy tie-breaks.
 
 Reproduce the experiments:
 
@@ -75,25 +75,25 @@ Measured on the same 531-image APTOS test partition:
 
 | Model approach | Accuracy | Macro-F1 | Quadratic weighted kappa | Referable sensitivity | Referable specificity |
 |---|---:|---:|---:|---:|---:|
-| EfficientNet-B0 (letterbox image classifier) | 82.9% | 0.681 | 0.878 | 90.0% | 94.4% |
-| Logistic regression on shared image features | 78.9% | 0.634 | 0.857 | 88.6% | 93.8% |
-| RBF SVM on shared image features | 82.5% | 0.690 | 0.877 | 89.0% | 95.0% |
-| Random forest on shared image features | 82.3% | 0.667 | 0.883 | 89.5% | 94.4% |
-| Cumulative ordinal head on shared image features | 77.6% | 0.563 | 0.877 | 86.7% | 93.8% |
+| EfficientNet-B0 (active letterbox image classifier) | 79.8% | 0.641 | 0.853 | 86.7% | 93.1% |
+| Logistic regression on shared image features | 79.5% | 0.633 | 0.854 | 89.0% | 93.1% |
+| RBF SVM on shared image features | 80.0% | 0.648 | 0.871 | 85.2% | 94.1% |
+| Random forest on shared image features | 81.4% | 0.635 | 0.865 | 90.5% | 93.5% |
+| Cumulative ordinal head on shared image features | 77.8% | 0.547 | 0.881 | 86.7% | 93.8% |
 
-The RBF SVM has the highest Macro-F1 among the comparison heads, while the letterbox CNN remains the upload model because it directly classifies images and supports the current Grad-CAM explanation. The ordinal result is a feature-head experiment, not a separately ordinally trained CNN; its validation Macro-F1 was below the image classifier.
+The RBF SVM has the highest Macro-F1 among the alternative feature heads (0.648 vs. 0.641 for the image model). The image model remains active because it predicts directly from pixels and supports both image-level sensitivity maps; this is a functionality choice, not a claim that it has the best score on every measure. The ordinal result is a feature-head experiment, not a separately ordinally trained CNN; its validation Macro-F1 was below the image classifier.
 
 ## Hyperparameter and imbalance decisions
 
-APTOS is imbalanced: the training split contains 1,258 No DR images and 127 Severe images (about a 9.9:1 ratio). We compared ordinary cross-entropy with inverse-square-root class weighting. At the original learning rate (0.0003), unweighted loss had higher validation Macro-F1 (0.651 vs. 0.642). In the saved lower-learning-rate candidates, inverse-square-root weighting at learning rate 0.00003 reached validation Macro-F1 0.676, compared with 0.658 for the matching unweighted candidate. We selected weighting together with that learning rate based on validation Macro-F1; rare classes receive more contribution to the training loss, but weighting is not guaranteed to improve every grade or metric.
+APTOS is imbalanced: the active training split contains 1,006 No DR images and 102 Severe images (about a 9.9:1 ratio). We compared ordinary cross-entropy with inverse-square-root class weighting. At the original learning rate (0.0003), unweighted loss had higher validation Macro-F1 (0.651 vs. 0.642). In the saved lower-learning-rate candidates, inverse-square-root weighting at learning rate 0.00003 reached validation Macro-F1 0.676, compared with 0.658 for the matching unweighted candidate. We selected weighting together with that learning rate based on validation Macro-F1; rare classes receive more contribution to the training loss, but weighting is not guaranteed to improve every grade or metric.
 
 The learning-rate candidates were 0.00001, 0.00003, and 0.0001; weight-decay candidates were 0.00001, 0.0001, and 0.001. Each candidate continued from the same preserved checkpoint for one epoch. The search was stepwise, not a full factorial grid across all settings. Validation Macro-F1 was the main selection measure because it weights all five grades equally; quadratic weighted kappa and accuracy were tie-breakers. The held-out test partition was not used for model selection. See `reports/hyperparameter_search.csv` and `.json` for the tested candidates and scores.
 
 ## Live website and charts
 
-The [GitHub Pages website](https://ujwal588.github.io/Diabetic-Retinopathy-Severity-Screening/) shows the active letterbox model and its stretch-resize comparison, alongside a five-approach feature-head comparison, validation Macro-F1 candidates, training-set class imbalance, per-grade recall, and a reliability diagram for temperature scaling. It also shows bootstrap uncertainty intervals. The page itself is static, but its image-screening panel can call a loopback-only service that runs the trained model on your computer; GitHub Pages never receives the image or runs the model.
+The [GitHub Pages website](https://ujwal588.github.io/Diabetic-Retinopathy-Severity-Screening/) shows the active letterbox model and its stretch-resize comparison, alongside a four-approach classifier comparison, validation Macro-F1 candidates, updated training-set class imbalance, per-grade recall, a five-grade confusion matrix, and a reliability diagram for temperature scaling. It also shows bootstrap uncertainty intervals. The page itself is static, but its image-screening panel can call a loopback-only service that runs the trained model on your computer; GitHub Pages never receives the image or runs the model.
 
-The website comparison and calibration chart use saved report files under web/; the Pages workflow syncs them from reports/ during deployment.
+The website reads the five-grade matrix and bootstrap intervals from saved report files; the Pages workflow syncs these files from reports/ during deployment.
 
 ## Use the GitHub Pages upload with local inference
 
@@ -103,34 +103,34 @@ The browser page cannot start a program on your computer. Start the small local 
 python local_inference.py
 ```
 
-Then open the live site, choose **Connect local model**, allow loopback access if your browser asks, select a JPEG or PNG image, and choose **Run local screening**. The page shows the predicted grade, five class scores, and the uploaded image beside its Grad-CAM heat map. **Print / save report** opens the browser print dialog; choose **Save as PDF** to keep a report.
+Then open the live site, choose **Connect local model**, allow loopback access if your browser asks, select a JPEG or PNG image, and choose **Run local screening**. The page shows the predicted grade, five class scores, and the uploaded image beside Grad-CAM and occlusion sensitivity maps. **Print / save report** opens the browser print dialog; choose **Save as PDF** to keep a report.
 
 The connector binds only to `127.0.0.1` (this computer), checks the uploaded image, and processes it in memory without writing it to disk. It requires the active letterbox checkpoint at `artifacts/checkpoints/best_model.pt` (the full letterbox training output is also retained as `best_model_letterbox_full.pt` locally). If the checkpoint is missing, train the model using the command above in the Train section. Use Python 3.10–3.12 and the installed PyTorch/torchvision setup described in Setup.
 
 Chrome and Edge may ask for Loopback network permission because the public HTTPS site is connecting to a local service. The site requests this only after you click **Connect local model**. If access was denied earlier, open the site controls beside the address, set **Loopback network** to **Allow**, reload the page, and connect again. Older browsers without this permission prompt may block the connection; the local Streamlit dashboard remains available with `streamlit run app/app.py`.
 ## Probability calibration
 
-The project now applies one-parameter temperature scaling to the five image scores. The positive temperature was chosen by minimizing negative log-likelihood on APTOS validation predictions (T = 0.905). On the fixed APTOS test partition, NLL changed from 0.509 to 0.507, multiclass Brier score from 0.261 to 0.260, and 10-bin expected calibration error from 0.059 to 0.047. Accuracy and grade predictions are unchanged because dividing logits by a positive scalar preserves their order.
+The project applies one-parameter temperature scaling to the five image scores. The temperature is fitted by minimizing negative log-likelihood on a dedicated, stratified calibration holdout (20% of the former training pool; approximately 495 real images). These examples are excluded from the active model's weight updates and validation-based checkpoint selection. They were part of the former full-training pool, so independence applies to the current retrained checkpoint, not to the entire history of the project. Model selection uses the separate validation partition, and the fixed test partition is scored only after the temperature is set. The test partition also appeared in earlier project reports, so results are retrospective rather than a new confirmatory benchmark.
 
-This calibration is retrospective: the validation partition had already been used for early stopping and training-setting selection. The fixed test partition also appeared in earlier reports. These numbers demonstrate the method and its measured effect in this project; they are not independent calibration evidence or clinical certainty. Reproduce with <code>python scripts/calibrate_scores.py</code>. The report and reliability bins are saved under reports/.
+Temperature scaling changes confidence values but preserves the predicted grade. Here T=0.899; test NLL changed 0.543→0.540, Brier 0.279→0.278, and 10-bin ECE 0.048→0.027. Full scores are in reports/calibration_metrics.json; reproduce with python scripts/calibrate_scores.py.
 
 ## Current held-out results
 
-The saved APTOS held-out partition has 531 images. Its measured results are:
+The fixed APTOS held-out partition has 531 images. Its measured results from the calibration-independent retrain are:
 
 | Measure | Result | 95% stratified bootstrap interval |
 |---|---:|---:|
-| Accuracy | 82.9% | 80.0–85.7% |
-| Macro-F1 | 68.1% | 62.3–73.6% |
-| Quadratic weighted kappa | 0.878 | 0.848–0.906 |
-| Referable sensitivity (grades 2–4) | 90.0% | 85.7–93.8% |
-| Referable specificity (grades 0–1) | 94.4% | 91.9–96.6% |
+| Accuracy | 79.8% | 76.8–82.9% |
+| Macro-F1 | 64.1% | 58.3–69.5% |
+| Quadratic weighted kappa | 0.853 | 0.820–0.884 |
+| Referable sensitivity (grades 2–4) | 86.7% | 81.9–91.0% |
+| Referable specificity (grades 0–1) | 93.1% | 90.7–95.6% |
 
-The results are from one stratified split of one dataset, and this fixed test partition was reported in prior project iterations. They are not a head-to-head comparison with published systems, do not establish performance on other cameras or populations, and do not indicate clinical reliability. Per-grade metrics and confusion matrix are generated by evaluation. Bootstrap intervals quantify sampling uncertainty for this split only.
+The results are from one stratified split of one dataset, and this fixed test partition was reported in prior project iterations. They are not a head-to-head comparison with published systems, do not establish performance on other cameras or populations, and do not indicate clinical reliability. Per-grade metrics and a five-grade confusion matrix are generated by evaluation and displayed on the website. Bootstrap intervals quantify sampling uncertainty for this split only.
 
 ## Explanation and limitations
 
-Grad-CAM highlights image regions that influenced the selected output. It is a post-hoc visualization, not a lesion detector or clinical rationale. Output scores use post-hoc temperature scaling fitted on the existing validation partition; that partition had also informed earlier model choices, so the calibration is retrospective. An independent external test is not claimed: the IDRiD official test set was used in earlier project scoring and comparisons. The five-grade model uses inverse-square-root weighted loss to address the training split imbalance, and the referable flag is derived from the predicted grade: grades 2–4 are marked referable, while grades 0–1 are marked non-referable. A real eye concern should be assessed by an eye-care professional regardless of the demo result.
+Grad-CAM highlights regions with gradient influence on the selected output. Occlusion sensitivity masks overlapping 32 × 32 regions with the normalized image mean and measures the selected score drop. This gives a second, perturbation-based view; it is slower and does not represent lesion evidence or clinical rationale. Temperature scaling is fitted on a dedicated holdout excluded from training and checkpoint selection. An independent external test is not claimed: the IDRiD official test set was used in earlier project scoring and comparisons. The five-grade model uses inverse-square-root weighted loss to address the training split imbalance, and the referable flag is derived from the predicted grade: grades 2–4 are marked referable, while grades 0–1 are marked non-referable. A real eye concern should be assessed by an eye-care professional regardless of the demo result.
 
 ## References
 

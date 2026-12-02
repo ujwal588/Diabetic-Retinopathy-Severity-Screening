@@ -2,48 +2,91 @@
   "dataset": "APTOS 2019",
   "split": "held-out test partition",
   "n": 531,
-  "accuracy": 0.8286252354048964,
-  "macro_f1": 0.6809897959004552,
-  "quadratic_weighted_kappa": 0.878394406911854,
+  "accuracy": 0.7984934086629002,
+  "macro_f1": 0.6409411923470507,
+  "quadratic_weighted_kappa": 0.8529149179660298,
+  "confusion_matrix": [
+    [
+      261,
+      4,
+      5,
+      0,
+      0
+    ],
+    [
+      5,
+      29,
+      16,
+      0,
+      1
+    ],
+    [
+      4,
+      19,
+      103,
+      6,
+      8
+    ],
+    [
+      1,
+      0,
+      8,
+      13,
+      6
+    ],
+    [
+      0,
+      4,
+      15,
+      5,
+      18
+    ]
+  ],
   "per_class": {
     "No DR": {
-      "precision": 0.966789667896679,
-      "recall": 0.9703703703703703,
-      "f1-score": 0.9685767097966729,
+      "precision": 0.9630996309963099,
+      "recall": 0.9666666666666667,
+      "f1-score": 0.9648798521256932,
       "support": 270.0
     },
     "Mild": {
-      "precision": 0.6037735849056604,
-      "recall": 0.6274509803921569,
-      "f1-score": 0.6153846153846154,
+      "precision": 0.5178571428571429,
+      "recall": 0.5686274509803921,
+      "f1-score": 0.5420560747663551,
       "support": 51.0
     },
     "Moderate": {
-      "precision": 0.7567567567567568,
-      "recall": 0.8,
-      "f1-score": 0.7777777777777778,
+      "precision": 0.7006802721088435,
+      "recall": 0.7357142857142858,
+      "f1-score": 0.7177700348432056,
       "support": 140.0
     },
     "Severe": {
-      "precision": 0.6,
-      "recall": 0.42857142857142855,
+      "precision": 0.5416666666666666,
+      "recall": 0.4642857142857143,
       "f1-score": 0.5,
       "support": 28.0
     },
     "Proliferative DR": {
-      "precision": 0.5641025641025641,
-      "recall": 0.5238095238095238,
-      "f1-score": 0.5432098765432098,
+      "precision": 0.5454545454545454,
+      "recall": 0.42857142857142855,
+      "f1-score": 0.48,
       "support": 42.0
     }
   },
   "referable_definition": "five-class argmax grades 2-4",
-  "referable_sensitivity": 0.9,
-  "referable_specificity": 0.9439252336448598,
+  "referable_sensitivity": 0.8666666666666667,
+  "referable_specificity": 0.9314641744548287,
   "referable_confusion": {
-    "tn": 303,
-    "fp": 18,
-    "fn": 21,
-    "tp": 189
+    "tn": 299,
+    "fp": 22,
+    "fn": 28,
+    "tp": 182
+  },
+  "partition_sizes": {
+    "train": 1978,
+    "calibration": 495,
+    "validation": 530,
+    "test": 531
   }
 }

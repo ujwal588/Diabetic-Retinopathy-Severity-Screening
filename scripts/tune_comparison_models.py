@@ -106,7 +106,7 @@ def main():
 
     report = {
         "dataset": "APTOS 2019",
-        "split_sizes": {"train": int(len(train)), "validation": int(len(val)), "test": int(len(test))},
+        "split_sizes": {"train": int(len(train)), "calibration": int((rows.split == "calibration").sum()), "validation": int(len(val)), "test": int(len(test))},
         "feature_source": "pooled features from the active EfficientNet-B0 checkpoint; its weights were trained on the APTOS train split",
         "image_geometry": cfg.get("image_geometry", "stretch"),
         "selection_procedure": "Fixed deterministic grids; validation Macro-F1 selection with QWK then accuracy tie-breaks; selected heads refit on train+validation features; test scored only after choices were fixed.",
