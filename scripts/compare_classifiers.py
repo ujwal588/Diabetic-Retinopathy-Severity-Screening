@@ -20,8 +20,8 @@ if str(ROOT) not in sys.path:
 from src.pipeline import CLASSES, Fundus, load_model, manifest
 
 
-def extract_features(net, frame, image_size, batch_size, device):
-    loader = DataLoader(Fundus(frame, image_size, False), batch_size=batch_size, shuffle=False, num_workers=0)
+def extract_features(net, frame, image_size, batch_size, device, geometry="stretch"):
+    loader = DataLoader(Fundus(frame, image_size, False, geometry), batch_size=batch_size, shuffle=False, num_workers=0)
     vectors, labels, cnn_predictions = [], [], []
     with torch.inference_mode():
         for images, target, _ in loader:

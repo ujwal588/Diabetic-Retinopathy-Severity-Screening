@@ -107,7 +107,7 @@ def main():
     cnn_predictions = {}
     for name, frame in frames.items():
         features[name], labels[name], cnn_predictions[name] = extract_features(
-            net, frame, int(cfg["image_size"]), int(cfg["batch_size"]), device
+            net, frame, int(cfg["image_size"]), int(cfg["batch_size"]), device, cfg.get("image_geometry", "stretch")
         )
     scaler = StandardScaler().fit(features["train"])
     xs = {name: scaler.transform(value) for name, value in features.items()}

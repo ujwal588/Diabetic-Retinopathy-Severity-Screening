@@ -62,9 +62,9 @@ def main():
     test = rows.loc[rows.split == "test"].reset_index(drop=True)
     size, batch = int(cfg["image_size"]), int(cfg["batch_size"])
     print(f"Extracting the fixed checkpoint features: train={len(train)}, validation={len(val)}, test={len(test)}", flush=True)
-    x_train, y_train, _ = extract_features(net, train, size, batch, device)
-    x_val, y_val, _ = extract_features(net, val, size, batch, device)
-    x_test, y_test, cnn_pred = extract_features(net, test, size, batch, device)
+    x_train, y_train, _ = extract_features(net, train, size, batch, device, cfg.get("image_geometry", "stretch"))
+    x_val, y_val, _ = extract_features(net, val, size, batch, device, cfg.get("image_geometry", "stretch"))
+    x_test, y_test, cnn_pred = extract_features(net, test, size, batch, device, cfg.get("image_geometry", "stretch"))
 
     seed = int(ck["seed"])
     searches = {
@@ -107,7 +107,8 @@ def main():
     report = {
         "dataset": "APTOS 2019",
         "split_sizes": {"train": int(len(train)), "validation": int(len(val)), "test": int(len(test))},
-        "feature_source": "pooled features from the selected EfficientNet-B0 checkpoint; its weights were trained on the APTOS train split",
+        "feature_source": "pooled features from the active EfficientNet-B0 checkpoint; its weights were trained on the APTOS train split",
+        "image_geometry": cfg.get("image_geometry", "stretch"),
         "selection_procedure": "Fixed deterministic grids; validation Macro-F1 selection with QWK then accuracy tie-breaks; selected heads refit on train+validation features; test scored only after choices were fixed.",
         "test_split_history_note": "This fixed test partition was already reported in earlier project iterations. These refreshed scores are descriptive, not a newly untouched confirmatory estimate.",
         "held_out_test_used_for_selection": False,

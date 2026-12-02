@@ -1,0 +1,39 @@
+{
+  "dataset": "APTOS 2019",
+  "protocol": "Full EfficientNet-B0 fine-tuning from ImageNet initialization for both methods; same seed, class weights, optimizer settings, stratified split and early stopping. No synthetic data.",
+  "preprocessing": {
+    "baseline": "direct square resize (aspect ratio changed when source is non-square)",
+    "letterbox": "fit full image to 224x224 preserving aspect ratio, black padding; no crop"
+  },
+  "validation": {
+    "n": 530,
+    "baseline": {
+      "accuracy": 0.8339622641509434,
+      "macro_f1": 0.6644181865600267,
+      "quadratic_weighted_kappa": 0.892310470944146
+    },
+    "letterbox": {
+      "accuracy": 0.8056603773584906,
+      "macro_f1": 0.6355500539800817,
+      "quadratic_weighted_kappa": 0.8683668185036832
+    }
+  },
+  "test": {
+    "n": 531,
+    "baseline": {
+      "accuracy": 0.839924670433145,
+      "macro_f1": 0.6901132135262762,
+      "quadratic_weighted_kappa": 0.8922070598849667
+    },
+    "letterbox": {
+      "accuracy": 0.8286252354048964,
+      "macro_f1": 0.6809897959004552,
+      "quadratic_weighted_kappa": 0.878394406911854
+    },
+    "caveat": "Descriptive only: this fixed test partition was reported in earlier project iterations and was not used to choose the preprocessing method."
+  },
+  "letterbox_checkpoint": "artifacts/checkpoints/best_model_letterbox_full.pt",
+  "default_checkpoint_unchanged": false,
+  "primary_preprocessing": "letterbox",
+  "active_checkpoint": "artifacts/checkpoints/best_model.pt"
+}

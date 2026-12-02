@@ -5,6 +5,7 @@ on:
     paths:
       - "web/**"
       - "reports/model_comparison.json"
+      - "reports/letterbox_full_comparison.json"
       - "reports/test_bootstrap_ci.json"
       - "reports/calibration_metrics.json"
       - "reports/calibration_reliability.png"
@@ -29,6 +30,7 @@ jobs:
       - name: Sync saved evaluation data into the site
         run: |
           cp reports/model_comparison.json web/model_comparison.json
+          cp reports/letterbox_full_comparison.json web/letterbox_full_comparison.json
           cp reports/test_bootstrap_ci.json web/test_bootstrap_ci.json
           cp reports/calibration_metrics.json web/calibration_metrics.json
           cp reports/calibration_reliability.png web/calibration_reliability.png

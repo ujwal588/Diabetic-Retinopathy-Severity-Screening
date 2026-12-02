@@ -5,6 +5,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
 import streamlit as st
+import pandas as pd
 from PIL import Image,UnidentifiedImageError
 CLASSES=("No DR","Mild","Moderate","Severe","Proliferative DR")
 
@@ -243,10 +244,11 @@ def cached_model(path,modified):
     device=torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model,ck=load_model(path,device);return model,ck,device
 
-metrics=load_json(REPORTS/"test_metrics.json")
+metrics=load_json(REPORTS/"letterbox_full_test_metrics.json")
 bootstrap=load_json(REPORTS/"test_bootstrap_ci.json")
 calibration=load_json(REPORTS/"calibration_metrics.json")
 history=load_json(REPORTS/"training_history.json")
+preprocessing_comparison=load_json(REPORTS/"letterbox_full_comparison.json")
 ready=CHECKPOINT.is_file()
 
 dataset_label=(metrics or {}).get("dataset","APTOS 2019")
@@ -255,7 +257,7 @@ overview_tab, screen_tab, performance_tab, about_tab = st.tabs(["Overview", "Scr
 
 if overview_tab.open:
     with overview_tab:
-        st.subheader("Measured baseline")
+        st.subheader("Active model performance · letterbox preprocessing")
         if metrics:
             cols=st.columns(5)
             for col,(label,key) in zip(cols,[("Test accuracy","accuracy"),("Macro-F1","macro_f1"),("Quadratic weighted kappa","quadratic_weighted_kappa"),("Referable sensitivity","referable_sensitivity"),("Referable specificity","referable_specificity")]):
@@ -264,6 +266,18 @@ if overview_tab.open:
                 if ci:col.caption(f"95% CI {pct(ci['lower_95'])}–{pct(ci['upper_95'])}")
             st.caption(f"Deduplicated {metrics.get('dataset', 'APTOS 2019')} {metrics.get('split', 'held-out test partition')} · n={metrics.get('n',0)}. Intervals are stratified bootstrap estimates, not external validation.")
         else:st.info("Run python demo.py --accuracy to populate held-out metrics.")
+        if preprocessing_comparison:
+            st.markdown("#### Preprocessing comparison")
+            st.caption("Both EfficientNet-B0 models were fully trained on the same real APTOS split and training setup. Letterbox preserves image proportions and keeps the full image in frame; it is the active screening model.")
+            comparison_rows=[]
+            for split_name, split_key in (("Validation (n=530)","validation"),("Test (n=531)","test")):
+                split_data=preprocessing_comparison.get(split_key,{})
+                for model_key, model_name in (("baseline","Stretch resize"),("letterbox","Letterbox · active")):
+                    score=split_data.get(model_key,{})
+                    comparison_rows.append({"Split":split_name,"Preprocessing":model_name,"Accuracy":score.get("accuracy"),"Macro-F1":score.get("macro_f1"),"QWK":score.get("quadratic_weighted_kappa")})
+            comparison_frame=pd.DataFrame(comparison_rows)
+            st.dataframe(comparison_frame.style.format({"Accuracy":"{:.1%}","Macro-F1":"{:.3f}","QWK":"{:.3f}"}),width="stretch",hide_index=True)
+            st.caption("The test partition had appeared in earlier project reports, so this comparison is descriptive rather than a new independent benchmark.")
         left,right=st.columns([1.1,.9],gap="large")
         with left:
             st.markdown("#### Training history")
@@ -368,7 +382,6 @@ if screen_tab.open:
 
 if performance_tab.open:
     with performance_tab:
-        import pandas as pd
         st.subheader("Held-out performance")
         if metrics:
             st.write(f"Metrics use the deduplicated {metrics.get('split', 'held-out test partition')} (**n={metrics['n']}**).")
@@ -382,7 +395,7 @@ if performance_tab.open:
                 st.dataframe(table.style.format({"Precision":"{:.3f}","Recall":"{:.3f}","F1":"{:.3f}"}),width="stretch")
                 st.markdown("#### Recall and F1");st.bar_chart(table[["Recall","F1"]],color=["#85a93e","#315b4e"],height=280)
             with right:
-                st.markdown("#### Confusion matrix");cm=REPORTS/"test_confusion_matrix.png"
+                st.markdown("#### Confusion matrix");cm=REPORTS/"letterbox_full_test_confusion_matrix.png"
                 if cm.is_file():st.image(str(cm),caption="Rows are true grades; columns are predictions.",width="stretch")
                 st.markdown("#### Binary screening");a,b=st.columns(2);a.metric("Sensitivity",pct(metrics.get("referable_sensitivity")));b.metric("Specificity",pct(metrics.get("referable_specificity")))
                 st.caption("Referable means grades 2–4, derived from five-class predictions.")
@@ -409,7 +422,7 @@ if performance_tab.open:
         if comparison.is_file():
             comparison_table=pd.read_csv(comparison)
             sample_count=int(comparison_table["Test images"].iloc[0])
-            st.caption(f"Same held-out test images for every row · n={sample_count}. Alternative classifiers share features extracted by the trained EfficientNet image model.")
+            st.caption(f"Same held-out test images for every row · n={sample_count}. These feature-head models reuse features from the active letterbox EfficientNet-B0; they are not independent image architectures.")
             display_columns=["Model","Accuracy","Macro-F1","Quadratic weighted kappa","Referable sensitivity","Referable specificity"]
             st.dataframe(comparison_table[display_columns].style.format({"Accuracy":"{:.1%}","Macro-F1":"{:.1%}","Quadratic weighted kappa":"{:.3f}","Referable sensitivity":"{:.1%}","Referable specificity":"{:.1%}"}),width="stretch",hide_index=True)
             st.caption("Higher values indicate better results on this split. These research results are not clinical validation.")
@@ -440,7 +453,7 @@ if about_tab.open:
             with st.container(border=True):
                 st.markdown("#### Model at a glance")
                 status="Trained checkpoint available" if ready else "Checkpoint missing · train before screening"
-                st.markdown(f"**Status** · {status}  \n**Architecture** · ImageNet EfficientNet-B0 with five outputs.  \n**Input** · 224 × 224, ImageNet normalization.  \n**Training** · AdamW, inverse-square-root class weighting, seed 42, early stopping on validation loss.  \n**Explanation** · Grad-CAM at the final feature block.")
+                st.markdown(f"**Status** · {status}  \n**Architecture** · ImageNet EfficientNet-B0 with five outputs.  \n**Input** · 224 × 224 letterboxed RGB, ImageNet normalization.  \n**Training** · AdamW, inverse-square-root class weighting, seed 42, early stopping on validation loss.  \n**Explanation** · Grad-CAM at the final feature block.")
         with right:
             with st.container(border=True):
                 st.markdown("#### Data and care")

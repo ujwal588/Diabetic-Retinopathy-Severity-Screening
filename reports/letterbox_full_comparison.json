@@ -33,5 +33,7 @@
     "caveat": "Descriptive only: this fixed test partition was reported in earlier project iterations and was not used to choose the preprocessing method."
   },
   "letterbox_checkpoint": "artifacts/checkpoints/best_model_letterbox_full.pt",
-  "default_checkpoint_unchanged": true
+  "default_checkpoint_unchanged": false,
+  "primary_preprocessing": "letterbox",
+  "active_checkpoint": "artifacts/checkpoints/best_model.pt"
 }

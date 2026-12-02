@@ -5,7 +5,8 @@
     "validation": 530,
     "test": 531
   },
-  "feature_source": "pooled features from the selected EfficientNet-B0 checkpoint; its weights were trained on the APTOS train split",
+  "feature_source": "Pooled features from the fully trained letterbox EfficientNet-B0; backbone trained on APTOS train only.",
+  "image_geometry": "letterbox",
   "selection_procedure": "Fixed deterministic grids; validation Macro-F1 selection with QWK then accuracy tie-breaks; selected heads refit on train+validation features; test scored only after choices were fixed.",
   "test_split_history_note": "This fixed test partition was already reported in earlier project iterations. These refreshed scores are descriptive, not a newly untouched confirmatory estimate.",
   "held_out_test_used_for_selection": false,
@@ -13,13 +14,13 @@
   "classifiers": {
     "Logistic regression": {
       "selected_parameters": {
-        "logisticregression__C": 0.1
+        "logisticregression__C": 0.03
       },
       "selection_metric": "validation Macro-F1; tie-break QWK then accuracy",
       "selected_validation_metrics": {
-        "validation_macro_f1": 0.6552605807116665,
-        "validation_qwk": 0.877840725502445,
-        "validation_accuracy": 0.8075471698113208
+        "validation_macro_f1": 0.6556089710921004,
+        "validation_qwk": 0.8528141199703777,
+        "validation_accuracy": 0.8056603773584906
       },
       "grid_rationale": "C spans a compact log-scale around the prior selected value; class weights address APTOS imbalance.",
       "tested_settings": [
@@ -27,46 +28,46 @@
           "parameters": {
             "logisticregression__C": 0.03
           },
-          "validation_macro_f1": 0.6460281066171585,
-          "validation_qwk": 0.8739933173406442,
-          "validation_accuracy": 0.8018867924528302
+          "validation_macro_f1": 0.6556089710921004,
+          "validation_qwk": 0.8528141199703777,
+          "validation_accuracy": 0.8056603773584906
         },
         {
           "parameters": {
             "logisticregression__C": 0.1
           },
-          "validation_macro_f1": 0.6552605807116665,
-          "validation_qwk": 0.877840725502445,
-          "validation_accuracy": 0.8075471698113208
+          "validation_macro_f1": 0.6512382283874403,
+          "validation_qwk": 0.853652414023931,
+          "validation_accuracy": 0.8056603773584906
         },
         {
           "parameters": {
             "logisticregression__C": 0.3
           },
-          "validation_macro_f1": 0.6392008135190087,
-          "validation_qwk": 0.8715019988577956,
-          "validation_accuracy": 0.8018867924528302
+          "validation_macro_f1": 0.6402511687062129,
+          "validation_qwk": 0.8500251530141696,
+          "validation_accuracy": 0.8
         },
         {
           "parameters": {
             "logisticregression__C": 1.0
           },
-          "validation_macro_f1": 0.6258447204775642,
-          "validation_qwk": 0.8627225732337737,
-          "validation_accuracy": 0.7962264150943397
+          "validation_macro_f1": 0.6399778928666164,
+          "validation_qwk": 0.8435444611321146,
+          "validation_accuracy": 0.8
         }
       ]
     },
     "RBF support vector machine": {
       "selected_parameters": {
-        "svc__C": 4.0,
+        "svc__C": 1.0,
         "svc__gamma": 0.001
       },
       "selection_metric": "validation Macro-F1; tie-break QWK then accuracy",
       "selected_validation_metrics": {
-        "validation_macro_f1": 0.6686885358747597,
-        "validation_qwk": 0.8896196426614053,
-        "validation_accuracy": 0.8188679245283019
+        "validation_macro_f1": 0.6919504940265475,
+        "validation_qwk": 0.8668355826009521,
+        "validation_accuracy": 0.8245283018867925
       },
       "grid_rationale": "C and gamma bracket the previous setting; gamma values are centered near 1/1280 for standardized 1280-D features.",
       "tested_settings": [
@@ -75,121 +76,121 @@
             "svc__C": 0.5,
             "svc__gamma": 0.0003
           },
-          "validation_macro_f1": 0.6330253112564966,
-          "validation_qwk": 0.8681218306088381,
-          "validation_accuracy": 0.7905660377358491
+          "validation_macro_f1": 0.6626153214570218,
+          "validation_qwk": 0.857370357304843,
+          "validation_accuracy": 0.8
         },
         {
           "parameters": {
             "svc__C": 0.5,
             "svc__gamma": 0.001
           },
-          "validation_macro_f1": 0.6583357779102592,
-          "validation_qwk": 0.8761108537253085,
-          "validation_accuracy": 0.8056603773584906
+          "validation_macro_f1": 0.6786223681391748,
+          "validation_qwk": 0.867626857594805,
+          "validation_accuracy": 0.8169811320754717
         },
         {
           "parameters": {
             "svc__C": 0.5,
             "svc__gamma": 0.003
           },
-          "validation_macro_f1": 0.6539659358480273,
-          "validation_qwk": 0.8782524186067058,
+          "validation_macro_f1": 0.5852975480968114,
+          "validation_qwk": 0.7200589608156246,
+          "validation_accuracy": 0.7113207547169811
+        },
+        {
+          "parameters": {
+            "svc__C": 1.0,
+            "svc__gamma": 0.0003
+          },
+          "validation_macro_f1": 0.6824402102193465,
+          "validation_qwk": 0.8663679144166675,
+          "validation_accuracy": 0.8150943396226416
+        },
+        {
+          "parameters": {
+            "svc__C": 1.0,
+            "svc__gamma": 0.001
+          },
+          "validation_macro_f1": 0.6919504940265475,
+          "validation_qwk": 0.8668355826009521,
+          "validation_accuracy": 0.8245283018867925
+        },
+        {
+          "parameters": {
+            "svc__C": 1.0,
+            "svc__gamma": 0.003
+          },
+          "validation_macro_f1": 0.5976297307828217,
+          "validation_qwk": 0.8208913050849374,
+          "validation_accuracy": 0.7849056603773585
+        },
+        {
+          "parameters": {
+            "svc__C": 2.0,
+            "svc__gamma": 0.0003
+          },
+          "validation_macro_f1": 0.687930419140572,
+          "validation_qwk": 0.8733197139938713,
+          "validation_accuracy": 0.8188679245283019
+        },
+        {
+          "parameters": {
+            "svc__C": 2.0,
+            "svc__gamma": 0.001
+          },
+          "validation_macro_f1": 0.6749056873555352,
+          "validation_qwk": 0.8655929526394234,
+          "validation_accuracy": 0.8264150943396227
+        },
+        {
+          "parameters": {
+            "svc__C": 2.0,
+            "svc__gamma": 0.003
+          },
+          "validation_macro_f1": 0.5949131266808331,
+          "validation_qwk": 0.8539372484807952,
           "validation_accuracy": 0.8056603773584906
-        },
-        {
-          "parameters": {
-            "svc__C": 1.0,
-            "svc__gamma": 0.0003
-          },
-          "validation_macro_f1": 0.650108490445077,
-          "validation_qwk": 0.8761863045700102,
-          "validation_accuracy": 0.8018867924528302
-        },
-        {
-          "parameters": {
-            "svc__C": 1.0,
-            "svc__gamma": 0.001
-          },
-          "validation_macro_f1": 0.6594932913928814,
-          "validation_qwk": 0.8748443604825898,
-          "validation_accuracy": 0.809433962264151
-        },
-        {
-          "parameters": {
-            "svc__C": 1.0,
-            "svc__gamma": 0.003
-          },
-          "validation_macro_f1": 0.6645114728263115,
-          "validation_qwk": 0.8750889363215937,
-          "validation_accuracy": 0.8188679245283019
-        },
-        {
-          "parameters": {
-            "svc__C": 2.0,
-            "svc__gamma": 0.0003
-          },
-          "validation_macro_f1": 0.6615628088590308,
-          "validation_qwk": 0.876590249994708,
-          "validation_accuracy": 0.809433962264151
-        },
-        {
-          "parameters": {
-            "svc__C": 2.0,
-            "svc__gamma": 0.001
-          },
-          "validation_macro_f1": 0.6607314385182022,
-          "validation_qwk": 0.8858687292623437,
-          "validation_accuracy": 0.8132075471698114
-        },
-        {
-          "parameters": {
-            "svc__C": 2.0,
-            "svc__gamma": 0.003
-          },
-          "validation_macro_f1": 0.6581984906827623,
-          "validation_qwk": 0.8749647255364541,
-          "validation_accuracy": 0.8188679245283019
         },
         {
           "parameters": {
             "svc__C": 4.0,
             "svc__gamma": 0.0003
           },
-          "validation_macro_f1": 0.6493509156638415,
-          "validation_qwk": 0.8734345453563132,
+          "validation_macro_f1": 0.6904681133378098,
+          "validation_qwk": 0.8729016786570744,
+          "validation_accuracy": 0.8245283018867925
+        },
+        {
+          "parameters": {
+            "svc__C": 4.0,
+            "svc__gamma": 0.001
+          },
+          "validation_macro_f1": 0.6683629850523463,
+          "validation_qwk": 0.8681310021053106,
+          "validation_accuracy": 0.8283018867924529
+        },
+        {
+          "parameters": {
+            "svc__C": 4.0,
+            "svc__gamma": 0.003
+          },
+          "validation_macro_f1": 0.5969829911973463,
+          "validation_qwk": 0.8557764679998611,
           "validation_accuracy": 0.8075471698113208
-        },
-        {
-          "parameters": {
-            "svc__C": 4.0,
-            "svc__gamma": 0.001
-          },
-          "validation_macro_f1": 0.6686885358747597,
-          "validation_qwk": 0.8896196426614053,
-          "validation_accuracy": 0.8188679245283019
-        },
-        {
-          "parameters": {
-            "svc__C": 4.0,
-            "svc__gamma": 0.003
-          },
-          "validation_macro_f1": 0.6597491174908625,
-          "validation_qwk": 0.8729562877365957,
-          "validation_accuracy": 0.8188679245283019
         }
       ]
     },
     "Random forest": {
       "selected_parameters": {
-        "min_samples_leaf": 4,
-        "n_estimators": 400
+        "min_samples_leaf": 8,
+        "n_estimators": 200
       },
       "selection_metric": "validation Macro-F1; tie-break QWK then accuracy",
       "selected_validation_metrics": {
-        "validation_macro_f1": 0.6848827299144261,
-        "validation_qwk": 0.8972960793150068,
-        "validation_accuracy": 0.8301886792452831
+        "validation_macro_f1": 0.6592272040360067,
+        "validation_qwk": 0.8654749065873613,
+        "validation_accuracy": 0.8207547169811321
       },
       "grid_rationale": "Tree count checks stability at moderate cost; leaf sizes limit fitting small rare-grade groups; sqrt features is fixed.",
       "tested_settings": [
@@ -198,54 +199,54 @@
             "min_samples_leaf": 2,
             "n_estimators": 200
           },
-          "validation_macro_f1": 0.6630444480234999,
-          "validation_qwk": 0.888828089375285,
-          "validation_accuracy": 0.8245283018867925
+          "validation_macro_f1": 0.6472936903872382,
+          "validation_qwk": 0.8649334323752929,
+          "validation_accuracy": 0.8207547169811321
         },
         {
           "parameters": {
             "min_samples_leaf": 2,
             "n_estimators": 400
           },
-          "validation_macro_f1": 0.6690145972772312,
-          "validation_qwk": 0.8912448700410397,
-          "validation_accuracy": 0.8264150943396227
+          "validation_macro_f1": 0.6536117746278596,
+          "validation_qwk": 0.8706891660330681,
+          "validation_accuracy": 0.8245283018867925
         },
         {
           "parameters": {
             "min_samples_leaf": 4,
             "n_estimators": 200
           },
-          "validation_macro_f1": 0.6765431632819963,
-          "validation_qwk": 0.8938548750268729,
-          "validation_accuracy": 0.8264150943396227
+          "validation_macro_f1": 0.6540415696532279,
+          "validation_qwk": 0.8642125134843581,
+          "validation_accuracy": 0.8207547169811321
         },
         {
           "parameters": {
             "min_samples_leaf": 4,
             "n_estimators": 400
           },
-          "validation_macro_f1": 0.6848827299144261,
-          "validation_qwk": 0.8972960793150068,
-          "validation_accuracy": 0.8301886792452831
-        },
-        {
-          "parameters": {
-            "min_samples_leaf": 8,
-            "n_estimators": 200
-          },
-          "validation_macro_f1": 0.6656800742948275,
-          "validation_qwk": 0.8916348119832874,
+          "validation_macro_f1": 0.6441846120680635,
+          "validation_qwk": 0.866011902098528,
           "validation_accuracy": 0.8188679245283019
         },
         {
           "parameters": {
             "min_samples_leaf": 8,
+            "n_estimators": 200
+          },
+          "validation_macro_f1": 0.6592272040360067,
+          "validation_qwk": 0.8654749065873613,
+          "validation_accuracy": 0.8207547169811321
+        },
+        {
+          "parameters": {
+            "min_samples_leaf": 8,
             "n_estimators": 400
           },
-          "validation_macro_f1": 0.6772671878464529,
-          "validation_qwk": 0.8949209177990644,
-          "validation_accuracy": 0.8245283018867925
+          "validation_macro_f1": 0.657871271832617,
+          "validation_qwk": 0.863165462923625,
+          "validation_accuracy": 0.8188679245283019
         }
       ]
     }
@@ -254,93 +255,52 @@
     {
       "Model": "EfficientNet-B0",
       "Approach": "Fine-tuned end-to-end image model",
-      "Accuracy": 0.839924670433145,
-      "Macro-F1": 0.6901132135262762,
-      "Quadratic weighted kappa": 0.8922070598849667,
-      "Referable sensitivity": 0.9142857142857143,
+      "Accuracy": 0.8286252354048964,
+      "Macro-F1": 0.6809897959004552,
+      "Quadratic weighted kappa": 0.878394406911854,
+      "Referable sensitivity": 0.9,
       "Referable specificity": 0.9439252336448598,
       "Test images": 531
     },
     {
       "Model": "Logistic regression",
       "Approach": "Validation-grid selected; refit on train + validation EfficientNet features",
-      "Accuracy": 0.8267419962335216,
-      "Macro-F1": 0.6680887454813733,
-      "Quadratic weighted kappa": 0.8912495267805979,
-      "Referable sensitivity": 0.919047619047619,
+      "Accuracy": 0.7890772128060264,
+      "Macro-F1": 0.6339621583338106,
+      "Quadratic weighted kappa": 0.8565274085908623,
+      "Referable sensitivity": 0.8857142857142857,
       "Referable specificity": 0.9376947040498442,
       "Test images": 531
     },
     {
       "Model": "RBF support vector machine",
       "Approach": "Validation-grid selected; refit on train + validation EfficientNet features",
-      "Accuracy": 0.839924670433145,
-      "Macro-F1": 0.6803999011215539,
-      "Quadratic weighted kappa": 0.9071250618569016,
-      "Referable sensitivity": 0.9380952380952381,
-      "Referable specificity": 0.9345794392523364,
+      "Accuracy": 0.8248587570621468,
+      "Macro-F1": 0.6896822946598071,
+      "Quadratic weighted kappa": 0.8767931609230881,
+      "Referable sensitivity": 0.8904761904761904,
+      "Referable specificity": 0.9501557632398754,
       "Test images": 531
     },
     {
       "Model": "Random forest",
       "Approach": "Validation-grid selected; refit on train + validation EfficientNet features",
-      "Accuracy": 0.8418079096045198,
-      "Macro-F1": 0.7042323261151822,
-      "Quadratic weighted kappa": 0.9067519766844493,
-      "Referable sensitivity": 0.9285714285714286,
-      "Referable specificity": 0.9345794392523364,
+      "Accuracy": 0.8229755178907722,
+      "Macro-F1": 0.6666944486838974,
+      "Quadratic weighted kappa": 0.8834430672400994,
+      "Referable sensitivity": 0.8952380952380953,
+      "Referable specificity": 0.9439252336448598,
       "Test images": 531
     },
     {
-      "Model": "Ordinal logistic head",
-      "Approach": "Validation-selected cumulative ordinal logistic head on shared EfficientNet features",
-      "Accuracy": 0.8248587570621468,
-      "Macro-F1": 0.6772288974333127,
-      "Quadratic weighted kappa": 0.9127760330775,
-      "Referable sensitivity": 0.9238095238095239,
+      "Model": "Cumulative ordinal logistic head",
+      "Approach": "Validation-grid selected; refit on train + validation letterbox EfficientNet features",
+      "Accuracy": 0.775894538606403,
+      "Macro-F1": 0.5631788199150628,
+      "Quadratic weighted kappa": 0.8769197453144231,
+      "Referable sensitivity": 0.8666666666666667,
       "Referable specificity": 0.9376947040498442,
       "Test images": 531
     }
-  ],
-  "ordinal_head": {
-    "method": "Cumulative-link ordinal logistic head on standardized pooled features from the selected EfficientNet-B0; four ordered thresholds model P(grade > k); inverse-square-root class weights match the CNN loss rule.",
-    "selected_l2_strength": 0.1,
-    "selection_metric": "Validation Macro-F1; tie-break QWK then accuracy.",
-    "validation_trials": [
-      {
-        "l2_strength": 0.001,
-        "validation_accuracy": 0.7735849056603774,
-        "validation_macro_f1": 0.5945124482755823,
-        "validation_qwk": 0.8820375629063559,
-        "optimizer_iterations": 220,
-        "final_weighted_loss": 0.05299168681522222
-      },
-      {
-        "l2_strength": 0.01,
-        "validation_accuracy": 0.7830188679245284,
-        "validation_macro_f1": 0.5949434507639986,
-        "validation_qwk": 0.8915938549100692,
-        "optimizer_iterations": 109,
-        "final_weighted_loss": 0.09098031020869753
-      },
-      {
-        "l2_strength": 0.1,
-        "validation_accuracy": 0.809433962264151,
-        "validation_macro_f1": 0.6254775096189339,
-        "validation_qwk": 0.8960120188804054,
-        "optimizer_iterations": 82,
-        "final_weighted_loss": 0.13100656842506167
-      },
-      {
-        "l2_strength": 1.0,
-        "validation_accuracy": 0.8,
-        "validation_macro_f1": 0.5668877324208876,
-        "validation_qwk": 0.8799567289814408,
-        "optimizer_iterations": 60,
-        "final_weighted_loss": 0.18784935644051193
-      }
-    ],
-    "test_split_history_note": "The existing fixed test partition was reported in earlier project iterations; this result is descriptive and was not used to select the ordinal penalty.",
-    "interpretation": "This tests an ordinal output formulation on a shared learned representation. It is not a separately ordinally trained CNN and should not replace the live Grad-CAM model without a separate end-to-end experiment."
-  }
+  ]
 }

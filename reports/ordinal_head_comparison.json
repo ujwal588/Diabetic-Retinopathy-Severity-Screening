@@ -27,127 +27,127 @@
     1.0
   ],
   "selection_metric": "Validation Macro-F1; tie-break QWK then accuracy.",
-  "selected_l2_strength": 0.1,
+  "selected_l2_strength": 0.01,
   "validation_trials": [
     {
       "l2_strength": 0.001,
-      "validation_accuracy": 0.7735849056603774,
-      "validation_macro_f1": 0.5945124482755823,
-      "validation_qwk": 0.8820375629063559,
-      "optimizer_iterations": 220,
-      "final_weighted_loss": 0.05299168681522222
+      "validation_accuracy": 0.7339622641509433,
+      "validation_macro_f1": 0.520058537476675,
+      "validation_qwk": 0.8302726766833611,
+      "optimizer_iterations": 250,
+      "final_weighted_loss": 0.08543743168817614
     },
     {
       "l2_strength": 0.01,
-      "validation_accuracy": 0.7830188679245284,
-      "validation_macro_f1": 0.5949434507639986,
-      "validation_qwk": 0.8915938549100692,
-      "optimizer_iterations": 109,
-      "final_weighted_loss": 0.09098031020869753
+      "validation_accuracy": 0.7849056603773585,
+      "validation_macro_f1": 0.5885318221373269,
+      "validation_qwk": 0.8688289696496028,
+      "optimizer_iterations": 120,
+      "final_weighted_loss": 0.13621253588315563
     },
     {
       "l2_strength": 0.1,
-      "validation_accuracy": 0.809433962264151,
-      "validation_macro_f1": 0.6254775096189339,
-      "validation_qwk": 0.8960120188804054,
-      "optimizer_iterations": 82,
-      "final_weighted_loss": 0.13100656842506167
+      "validation_accuracy": 0.7849056603773585,
+      "validation_macro_f1": 0.531680214794154,
+      "validation_qwk": 0.8661928503235388,
+      "optimizer_iterations": 78,
+      "final_weighted_loss": 0.18146189092026088
     },
     {
       "l2_strength": 1.0,
-      "validation_accuracy": 0.8,
-      "validation_macro_f1": 0.5668877324208876,
-      "validation_qwk": 0.8799567289814408,
-      "optimizer_iterations": 60,
-      "final_weighted_loss": 0.18784935644051193
+      "validation_accuracy": 0.7849056603773585,
+      "validation_macro_f1": 0.5204306754553103,
+      "validation_qwk": 0.8625688112393463,
+      "optimizer_iterations": 61,
+      "final_weighted_loss": 0.23473707903638927
     }
   ],
   "test_metrics": {
-    "accuracy": 0.8248587570621468,
-    "macro_f1": 0.6772288974333127,
-    "quadratic_weighted_kappa": 0.9127760330775,
+    "accuracy": 0.775894538606403,
+    "macro_f1": 0.5631788199150628,
+    "quadratic_weighted_kappa": 0.8769197453144231,
     "per_class": {
       "No DR": {
-        "precision": 0.9961089494163424,
-        "recall": 0.9481481481481482,
-        "f1": 0.9715370018975332,
+        "precision": 0.9844357976653697,
+        "recall": 0.937037037037037,
+        "f1": 0.9601518026565465,
         "support": 270
       },
       "Mild": {
-        "precision": 0.5333333333333333,
+        "precision": 0.4444444444444444,
         "recall": 0.6274509803921569,
-        "f1": 0.5765765765765766,
+        "f1": 0.5203252032520326,
         "support": 51
       },
       "Moderate": {
-        "precision": 0.738562091503268,
-        "recall": 0.8071428571428572,
-        "f1": 0.7713310580204779,
+        "precision": 0.7006802721088435,
+        "recall": 0.7357142857142858,
+        "f1": 0.7177700348432056,
         "support": 140
       },
       "Severe": {
-        "precision": 0.47619047619047616,
-        "recall": 0.35714285714285715,
-        "f1": 0.40816326530612246,
+        "precision": 0.16666666666666666,
+        "recall": 0.07142857142857142,
+        "f1": 0.1,
         "support": 28
       },
       "Proliferative DR": {
-        "precision": 0.675,
-        "recall": 0.6428571428571429,
-        "f1": 0.6585365853658537,
+        "precision": 0.5116279069767442,
+        "recall": 0.5238095238095238,
+        "f1": 0.5176470588235295,
         "support": 42
       }
     },
     "confusion_matrix": [
       [
-        256,
-        12,
-        2,
+        253,
+        13,
+        4,
+        0,
+        0
+      ],
+      [
+        3,
+        32,
+        16,
         0,
         0
       ],
       [
         1,
-        32,
-        18,
-        0,
-        0
-      ],
-      [
-        0,
-        15,
-        113,
+        24,
+        103,
         6,
         6
       ],
       [
         0,
-        0,
-        11,
+        1,
         10,
-        7
+        2,
+        15
       ],
       [
         0,
-        1,
-        9,
-        5,
-        27
+        2,
+        14,
+        4,
+        22
       ]
     ]
   },
   "comparison": [
     {
       "model": "EfficientNet-B0 softmax baseline",
-      "accuracy": 0.839924670433145,
-      "macro_f1": 0.6901132135262762,
-      "quadratic_weighted_kappa": 0.8922070598849667
+      "accuracy": 0.8286252354048964,
+      "macro_f1": 0.6809897959004552,
+      "quadratic_weighted_kappa": 0.878394406911854
     },
     {
       "model": "Cumulative ordinal logistic head",
-      "accuracy": 0.8248587570621468,
-      "macro_f1": 0.6772288974333127,
-      "quadratic_weighted_kappa": 0.9127760330775
+      "accuracy": 0.775894538606403,
+      "macro_f1": 0.5631788199150628,
+      "quadratic_weighted_kappa": 0.8769197453144231
     }
   ],
   "test_split_history_note": "The existing fixed test partition was reported in earlier project iterations; this result is descriptive and was not used to select the ordinal penalty.",

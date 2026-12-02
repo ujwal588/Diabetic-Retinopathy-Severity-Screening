@@ -71,7 +71,7 @@ def metric_set(y, p):
 
 def infer_logits(net, frame, cfg, device):
     loader = DataLoader(
-        Fundus(frame, int(cfg["image_size"]), False),
+        Fundus(frame, int(cfg["image_size"]), False, cfg.get("image_geometry", "stretch")),
         batch_size=int(cfg["batch_size"]), shuffle=False, num_workers=0,
     )
     ids, labels, logits = [], [], []
