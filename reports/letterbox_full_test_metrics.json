@@ -1,0 +1,49 @@
+{
+  "dataset": "APTOS 2019",
+  "split": "held-out test partition",
+  "n": 531,
+  "accuracy": 0.8286252354048964,
+  "macro_f1": 0.6809897959004552,
+  "quadratic_weighted_kappa": 0.878394406911854,
+  "per_class": {
+    "No DR": {
+      "precision": 0.966789667896679,
+      "recall": 0.9703703703703703,
+      "f1-score": 0.9685767097966729,
+      "support": 270.0
+    },
+    "Mild": {
+      "precision": 0.6037735849056604,
+      "recall": 0.6274509803921569,
+      "f1-score": 0.6153846153846154,
+      "support": 51.0
+    },
+    "Moderate": {
+      "precision": 0.7567567567567568,
+      "recall": 0.8,
+      "f1-score": 0.7777777777777778,
+      "support": 140.0
+    },
+    "Severe": {
+      "precision": 0.6,
+      "recall": 0.42857142857142855,
+      "f1-score": 0.5,
+      "support": 28.0
+    },
+    "Proliferative DR": {
+      "precision": 0.5641025641025641,
+      "recall": 0.5238095238095238,
+      "f1-score": 0.5432098765432098,
+      "support": 42.0
+    }
+  },
+  "referable_definition": "five-class argmax grades 2-4",
+  "referable_sensitivity": 0.9,
+  "referable_specificity": 0.9439252336448598,
+  "referable_confusion": {
+    "tn": 303,
+    "fp": 18,
+    "fn": 21,
+    "tp": 189
+  }
+}
