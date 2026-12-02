@@ -4,7 +4,7 @@ from pathlib import Path
 from functools import lru_cache
 import numpy as np
 import pandas as pd
-from PIL import Image
+from PIL import Image, ImageOps
 import torch
 from torch import nn
 from torch.utils.data import Dataset, DataLoader
@@ -34,7 +34,7 @@ def _read(part):
     if missing: raise FileNotFoundError(f"Missing image: {missing[0]}")
     return out
 
-def _read_aptos(data_dir, cache_size=256):
+def _read_aptos(data_dir, cache_size=224):
     src=Path(data_dir)
     csv_path=src/"train.csv"
     img_dir=src/"train_images"
@@ -52,7 +52,7 @@ def _read_aptos(data_dir, cache_size=256):
     out["source_path"]=out.image_id.map(lambda x:str(img_dir/f"{x}.png"))
     missing=[p for p in out.source_path if not Path(p).is_file()]
     if missing: raise FileNotFoundError(f"Missing image: {missing[0]}")
-    cache_dir=ROOT/"data"/"aptos_cache"
+    cache_dir=ROOT/"data"/f"aptos_cache_letterbox_{cache_size}"
     cache_dir.mkdir(parents=True,exist_ok=True)
     hashes={}; keep=[]; excluded=[]
     for idx,r in enumerate(out.itertuples()):
@@ -67,10 +67,10 @@ def _read_aptos(data_dir, cache_size=256):
     cached_paths=[]
     created=0
     for r in out.itertuples():
-        dst=cache_dir/f"{r.image_id}.jpg"
+        dst=cache_dir/f"{r.image_id}.png"
         if not dst.is_file():
             with Image.open(r.source_path) as im:
-                im.convert("RGB").resize((cache_size,cache_size),Image.Resampling.BILINEAR).save(dst,format="JPEG",quality=95)
+                letterbox(im.convert("RGB"),cache_size).save(dst,format="PNG",optimize=True)
             created+=1
         cached_paths.append(str(dst))
     if created:
@@ -136,13 +136,22 @@ def manifest(val_fraction=.2,seed=42,save=True,cfg=None):
         pd.DataFrame(excluded,columns=["image_id","split","duplicate_of","duplicate_split"]).to_csv(dest.parent/"excluded_exact_duplicates.csv",index=False)
     return result
 
-def transform(size,train):
-    ops=[transforms.Resize((size,size))]
+def letterbox(image,size,fill=(0,0,0)):
+    """Fit the full image into a square without stretching or cropping."""
+    fitted=ImageOps.contain(image,(size,size),method=Image.Resampling.LANCZOS)
+    canvas=Image.new("RGB",(size,size),fill)
+    canvas.paste(fitted,((size-fitted.width)//2,(size-fitted.height)//2))
+    return canvas
+
+def transform(size,train,geometry="stretch"):
+    if geometry=="letterbox": ops=[transforms.Lambda(lambda image: letterbox(image,size))]
+    elif geometry=="stretch": ops=[transforms.Resize((size,size))]
+    else: raise ValueError(f"Unknown image geometry: {geometry}")
     if train: ops += [transforms.RandomHorizontalFlip(),transforms.RandomVerticalFlip(),transforms.RandomRotation(12)]
     return transforms.Compose(ops+[transforms.ToTensor(),transforms.Normalize((.485,.456,.406),(.229,.224,.225))])
 
 class Fundus(Dataset):
-    def __init__(self,rows,size,train): self.rows=rows.reset_index(drop=True); self.tf=transform(size,train)
+    def __init__(self,rows,size,train,geometry="stretch"): self.rows=rows.reset_index(drop=True); self.tf=transform(size,train,geometry)
     def __len__(self): return len(self.rows)
     def __getitem__(self,i):
         r=self.rows.iloc[i]
@@ -169,7 +178,8 @@ def train(args):
     rows=manifest(float(cfg["validation_fraction"]),seed,cfg=cfg)
     frames={s:rows[rows.split==s].reset_index(drop=True) for s in ("train","validation")}
     for s,f in frames.items(): print(f"{s}: {len(f)}; grades={f.label.value_counts().sort_index().to_dict()}")
-    loaders={s:DataLoader(Fundus(f,int(cfg["image_size"]),s=="train"),batch_size=int(cfg["batch_size"]),shuffle=s=="train",num_workers=0,pin_memory=device.type=="cuda") for s,f in frames.items()}
+    geometry=cfg.get("image_geometry","stretch")
+    loaders={s:DataLoader(Fundus(f,int(cfg["image_size"]),s=="train",geometry),batch_size=int(cfg["batch_size"]),shuffle=s=="train",num_workers=0,pin_memory=device.type=="cuda") for s,f in frames.items()}
     net=model(not args.no_pretrained).to(device)
     counts=frames["train"].label.value_counts().reindex(range(5),fill_value=0).to_numpy()
     if (counts==0).any(): raise ValueError(f"Training split misses class: {counts.tolist()}")
@@ -210,7 +220,7 @@ def evaluate(checkpoint=None, split="test"):
     device=torch.device("cuda" if torch.cuda.is_available() else "cpu"); net,ck=load_model(path,device); cfg=ck["config"]
     if split not in ("validation","test"): raise ValueError("split must be validation or test")
     rows=manifest(float(cfg["validation_fraction"]),int(ck["seed"]),save=False,cfg=cfg); subset=rows[rows.split==split].reset_index(drop=True)
-    loader=DataLoader(Fundus(subset,int(cfg["image_size"]),False),batch_size=int(cfg["batch_size"]),shuffle=False,num_workers=0)
+    loader=DataLoader(Fundus(subset,int(cfg["image_size"]),False,cfg.get("image_geometry","stretch")),batch_size=int(cfg["batch_size"]),shuffle=False,num_workers=0)
     ys=[]; ps=[]; names=[]; probs=[]
     with torch.inference_mode():
         for x,y,n in loader:
@@ -251,7 +261,8 @@ def calibration_temperature():
 def predict_image(image,net,cfg,device):
     """Run local inference and Grad-CAM without persisting an uploaded image."""
     image=image.convert("RGB")
-    x=transform(int(cfg["image_size"]),False)(image).unsqueeze(0).to(device)
+    geometry=cfg.get("image_geometry","stretch")
+    x=transform(int(cfg["image_size"]),False,geometry)(image).unsqueeze(0).to(device)
     temperature=calibration_temperature() if cfg.get("dataset")=="aptos" else 1.0
     with torch.inference_mode():
         logits=net(x)
@@ -266,9 +277,15 @@ def predict_image(image,net,cfg,device):
     finally:
         handle_a.remove(); handle_g.remove()
     cam=torch.relu((gradients[-1][0].mean((1,2),keepdim=True)*activations[-1][0]).sum(0))
+    box=int(cfg["image_size"])
+    cam=torch.nn.functional.interpolate(cam[None,None],size=(box,box),mode="bilinear",align_corners=False)[0,0].detach().cpu().numpy()
+    if geometry=="letterbox":
+        fitted=ImageOps.contain(image,(box,box),method=Image.Resampling.LANCZOS)
+        left=(box-fitted.width)//2; top=(box-fitted.height)//2
+        cam=cam[top:top+fitted.height,left:left+fitted.width]
     scale=min(1.0,1200/max(image.size))
     map_size=(max(1,round(image.height*scale)),max(1,round(image.width*scale)))
-    cam=torch.nn.functional.interpolate(cam[None,None],size=map_size,mode="bilinear",align_corners=False)[0,0].detach().cpu().numpy()
+    cam=np.asarray(Image.fromarray(cam).resize((map_size[1],map_size[0]),Image.Resampling.BILINEAR))
     cam=(cam-cam.min())/(cam.max()-cam.min()+1e-8)
     display_image=image.resize((map_size[1],map_size[0]),Image.Resampling.LANCZOS) if scale<1 else image
     base=np.asarray(display_image).astype(np.float32); heat=np.zeros_like(base); heat[:,:,0]=cam*255

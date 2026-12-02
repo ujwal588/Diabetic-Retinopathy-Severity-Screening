@@ -6,7 +6,7 @@ An academic research prototype for five-grade diabetic retinopathy (DR) classifi
 
 ## Dataset and split
 
-The current trained checkpoint and reported evaluation use the **APTOS 2019 Blindness Detection** labeled training set. The local source data contains 3,662 labeled images. Exact byte-for-byte duplicates are excluded before splitting, leaving 3,534 unique images: 2,473 training, 530 validation, and 531 held-out test images. The split is stratified by grade with seed 42. The official APTOS test set has no labels, so the 531-image partition here is a held-out split of the labeled training data, not the competition's official test set.
+The current trained checkpoint and reported evaluation use the **APTOS 2019 Blindness Detection** labeled training set. Letterbox preprocessing is available as a separate training option: it preserves each image’s proportions, fits the full image inside a 224 × 224 square, and pads unused space with black. The original stretch-trained checkpoint remains the default until a letterbox checkpoint is trained and evaluated. The local source data contains 3,662 labeled images. Exact byte-for-byte duplicates are excluded before splitting, leaving 3,534 unique images: 2,473 training, 530 validation, and 531 held-out test images. The split is stratified by grade with seed 42. The official APTOS test set has no labels, so the 531-image partition here is a held-out split of the labeled training data, not the competition's official test set.
 
 Download the labeled APTOS training files under `data/aptos/` so the layout is:
 
