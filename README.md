@@ -75,10 +75,23 @@ The learning-rate candidates were 0.00001, 0.00003, and 0.0001; weight-decay can
 
 ## Live website and charts
 
-The [GitHub Pages website](https://ujwal588.github.io/Diabetic-Retinopathy-Severity-Screening/) now visualizes the four-model comparison, validation Macro-F1 candidates behind the selected loss setting, training-set class imbalance, and per-grade recall. It also shows bootstrap uncertainty intervals. The website is static and does not host the Python model; use the local Streamlit dashboard for image upload and predictions.
+The [GitHub Pages website](https://ujwal588.github.io/Diabetic-Retinopathy-Severity-Screening/) now visualizes the four-model comparison, validation Macro-F1 candidates behind the selected loss setting, training-set class imbalance, and per-grade recall. It also shows bootstrap uncertainty intervals. The page itself is static, but its image-screening panel can call a loopback-only service that runs the trained model on your computer; GitHub Pages never receives the image or runs the model.
 
 The website's comparison chart and table are populated from the committed model-comparison report. The Pages workflow syncs the saved report files during deployment, so publishing updated evaluation results refreshes the charts.
 
+## Use the GitHub Pages upload with local inference
+
+The browser page cannot start a program on your computer. Start the small local connector first, and leave its terminal window open while screening:
+
+```powershell
+python local_inference.py
+```
+
+Then open the live site, choose **Connect local model**, allow loopback access if your browser asks, select a JPEG or PNG image, and choose **Run local screening**. The page shows the predicted grade, five class scores, and the uploaded image beside its Grad-CAM heat map. **Print / save report** opens the browser print dialog; choose **Save as PDF** to keep a report.
+
+The connector binds only to `127.0.0.1` (this computer), checks the uploaded image, and processes it in memory without writing it to disk. It requires the trained checkpoint at `artifacts/checkpoints/best_model.pt`. If the checkpoint is missing, train the model using the command above in the Train section. Use Python 3.10–3.12 and the installed PyTorch/torchvision setup described in Setup.
+
+Chrome and Edge may ask for Loopback network permission because the public HTTPS site is connecting to a local service. The site requests this only after you click **Connect local model**. If access was denied earlier, open the site controls beside the address, set **Loopback network** to **Allow**, reload the page, and connect again. Older browsers without this permission prompt may block the connection; the local Streamlit dashboard remains available with `streamlit run app/app.py`.
 ## Current held-out results
 
 The saved APTOS held-out partition has 531 images. Its measured results are:

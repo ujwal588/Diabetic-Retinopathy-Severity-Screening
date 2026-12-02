@@ -213,12 +213,18 @@ def screening_report(result):
     panel(.075,.075,.385,.263,"#f0f7e4",edge="#e3edcf")
     panel(.515,.075,.410,.263,"#fff7e8",edge="#f0e6cf")
     fig.text(.098,.316,"IMAGE EXPLANATION",fontsize=8.5,color="#718d2b",weight="bold",va="top")
-    fig.text(.098,.292,"Grad-CAM highlights model influence, not lesions.",fontsize=8.5,color=muted,va="top")
-    im=result["gradcam"]; aspect=im.width/im.height
-    box_w,box_h=.345,.185
-    image_w=min(box_w,box_h*aspect);image_h=image_w/aspect
-    cam=fig.add_axes([.10+(box_w-image_w)/2,.087+(box_h-image_h)/2,image_w,image_h])
-    cam.imshow(im);cam.axis("off")
+    fig.text(.098,.292,"Side by side: the upload and regions influencing its predicted grade.",fontsize=8.0,color=muted,va="top")
+    overlay=result["gradcam"]
+    source_bytes=result.get("source_image_bytes")
+    source=Image.open(io.BytesIO(source_bytes)).convert("RGB") if source_bytes else overlay
+    fig.text(.105,.268,"UPLOADED IMAGE",fontsize=7.1,color=muted,weight="bold",ha="center",va="top")
+    fig.text(.285,.268,"GRAD-CAM OVERLAY",fontsize=7.1,color=muted,weight="bold",ha="center",va="top")
+    box_w,box_h=.155,.155
+    for x,display in ((.105,source),(.285,overlay)):
+        aspect=display.width/display.height
+        image_w=min(box_w,box_h*aspect);image_h=image_w/aspect
+        ax=fig.add_axes([x+(box_w-image_w)/2,.095+(box_h-image_h)/2,image_w,image_h])
+        ax.imshow(display);ax.axis("off")
     fig.text(.538,.316,"WHAT TO DO WITH THIS",fontsize=8.5,color="#92713a",weight="bold",va="top")
     guidance=follow_up_note(int(result["grade"]))
     fig.text(.538,.287,textwrap.fill(guidance,47),fontsize=9.6,color=ink,va="top",linespacing=1.35)
@@ -306,7 +312,7 @@ if screen_tab.open:
                                     start=time.perf_counter()
                                     from src.pipeline import predict_image
                                     with st.spinner("The model is analyzing your image…"):out=predict_image(image,net,ck["config"],device)
-                                    screen_result={**out,"elapsed":time.perf_counter()-start,"filename":upload.name,"input_digest":hashlib.sha256(raw).hexdigest()}
+                                    screen_result={**out,"elapsed":time.perf_counter()-start,"filename":upload.name,"input_digest":hashlib.sha256(raw).hexdigest(),"source_image_bytes":raw}
                                     report_key=(screen_result["input_digest"],screen_result["grade"],tuple(screen_result["probabilities"]))
                                     st.session_state["screen_result"]=screen_result
                                     st.session_state["screen_report_key"]=report_key
