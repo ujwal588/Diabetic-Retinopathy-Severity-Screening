@@ -1,0 +1,39 @@
+{
+  "method": "Fixed EfficientNet-B0 feature extractor; inverse-square-root-weighted logistic head fit on letterboxed APTOS train images; C selected on validation Macro-F1, then QWK and accuracy",
+  "selected": {
+    "C": 1.0,
+    "accuracy": 0.8169811320754717,
+    "macro_f1": 0.6622280006735115,
+    "qwk": 0.8662166820491721
+  },
+  "candidates": [
+    {
+      "C": 0.01,
+      "accuracy": 0.8150943396226416,
+      "macro_f1": 0.6537026936813486,
+      "qwk": 0.8846107089572858
+    },
+    {
+      "C": 0.1,
+      "accuracy": 0.8150943396226416,
+      "macro_f1": 0.6596401953009872,
+      "qwk": 0.872845728875487
+    },
+    {
+      "C": 1.0,
+      "accuracy": 0.8169811320754717,
+      "macro_f1": 0.6622280006735115,
+      "qwk": 0.8662166820491721
+    },
+    {
+      "C": 10.0,
+      "accuracy": 0.809433962264151,
+      "macro_f1": 0.6491602511602512,
+      "qwk": 0.8633552056477045
+    }
+  ],
+  "test_used_for_selection": false,
+  "image_geometry": "letterbox",
+  "input_size": 224,
+  "data": "real APTOS images only"
+}
